@@ -1,0 +1,23 @@
+# Script output: reports, snapshots and logs can hold real names and machine details. Never commit them.
+*.csv
+*.log
+/output/
+DiagnosticSnapshot_*
+InactiveAccounts_*
+
+# Local configuration and secrets
+*.local.psd1
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+
+# Test results and scratch
+testResults.xml
+scratch/
+
+# Editor / OS
+.vscode/
+Thumbs.db
+.DS_Store

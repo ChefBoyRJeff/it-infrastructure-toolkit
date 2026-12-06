@@ -1,0 +1,43 @@
+# M9 evidence: first live run (scratch/m9-live.ps1). Check 3.2 FAILED: a disabled new hire's pwdLastSet was a timestamp, not 0. See docs/incidents/m9-01-must-change-password-not-set.md. Unedited output; the script masks GUIDs and e-mail addresses (UPNs show as <email>).
+
+=== M9 live tests, 12-06-2026 12:36:39 PM EST ===
+PC DESKTOP-0B2JDMT, PowerShell 7.6.10, toolkit 1672a66 + working tree changes
+
+--- 0. Checks on this PC (same script as GitHub) ---
+  PSScriptAnalyzer 1.25.0
+    no errors or warnings in 5 file(s)
+  Tests Passed: 38, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  ALL CHECKS PASSED
+  PASS 0.1: Invoke-ToolkitChecks on Windows - exit code 0
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+  PASS 0.2: Read the domain over AD Web Services from a non-domain PC - DNSRoot ad.larkspur.home.arpa, DC lark-dc01.ad.larkspur.home.arpa
+
+--- 1. Setup: temporary test OU ---
+  PASS 1.1: Create test OU, 2 groups, disabled manager, enabled idle user - 4 objects in OU=Toolkit-Test,DC=ad,DC=larkspur,DC=home,DC=arpa
+
+--- 2. AD-InactiveAccountReport ---
+  PASS 2.1: Test OU: new idle user is not reported, disabled manager is skipped - Scanned 1 enabled user(s): 0 inactive, 0 never logged on, 1 created after the cutoff and not reported
+  PASS 2.2: Whole domain, read only - Scanned 16 enabled user(s): 0 inactive, 0 never logged on, 13 created after the cutoff and not reported
+  PASS 2.3: Threshold of 10 days rejected (LastLogonDate lags 9-14 days) - Cannot validate argument on parameter 'DaysInactive'. The 10 argument is less than the minimum allowed range of 15. Supply an argument that is greater than or equal to 15 and then try the command again.
+  PASS 2.4: Unreachable DC fails loudly, no empty report - AD query failed, no report written: Unable to contact the server. This may be because this server does not exist, it is currently down, or it does not have the Active Directory Web Services running.
+
+--- 3. NewHire-ProvisioningAutomation ---
+  PASS 3.1: -WhatIf runs the pre-flight and creates nothing - ana.reyes exists after -WhatIf: False
+  FAIL 3.2: Create: disabled, must change password, manager, role groups only - enabled=False pwdLastSet=134410522135518731 dept=Operations manager=CN=Toolkit Manager groups=GG-Toolkit-AllStaff,GG-Toolkit-Dispatch
+  PASS 3.3: Password not in the log - log lines: 8
+  PASS 3.4: Duplicate stopped by pre-flight - Pre-flight failed, nothing was created: an account with sAMAccountName 'ana.reyes' already exists; pass -SamAccountName to choose another; an account with UPN '<email>' already exists; an object named 'Ana Reyes' already exists in the OU; two people with the same name need a different -FirstName or -LastName form | ana.reyes* accounts: 1
+  PASS 3.5: Missing group stopped by pre-flight, nothing created - Pre-flight failed, nothing was created: group 'GG-Toolkit-DoesNotExist' not found
+  PASS 3.6: Group add fails after create: account rolled back - Group add failed, account rolled back: Either the specified user account is already a member of the specified group, or the specified group cannot be deleted because it contains a member. | cara.lin exists: False | AllStaff members: ana.reyes
+
+--- 4. Get-EndpointDiagnosticSnapshot ---
+  PASS 4.1: This PC (DESKTOP-0B2JDMT), local - uptime 126.2 h, memory free 61.9%, disks 1, stopped auto services 5 (trigger-start 2), system errors 8, section errors 0
+  PASS 4.2: lark-hv01 over WinRM from a non-domain PC - reachable True, errors: 
+    remote name LARK-HV01, uptime 121.7 h, disks 2, stopped auto services 6, system errors 0
+  PASS 4.3: Host that does not exist: reported, not skipped - connect: Connecting to remote server lark-nohost.ad.larkspur.home.arpa failed with the following error message : The WinRM client cannot process the request because the server name cannot be resolved. For more information, see the about_Remote_Troubleshooting Help topic.
+
+--- 5. Teardown ---
+  PASS 5.1: Test OU and every test account deleted - OU present: False, test accounts left: 0
+
+SUMMARY: 16 passed, 1 failed
+DONE m9-live

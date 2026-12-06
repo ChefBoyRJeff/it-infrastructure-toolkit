@@ -1,0 +1,15 @@
+# M9 evidence: diagnosis of m9-01 with the plain AD cmdlets (scratch/m9-diag-pwd.ps1). One user per case. The 'expected by hypothesis' column was written before the run; case B disproved it. Unedited output.
+
+=== M9 pwdLastSet diagnosis, 12-06-2026 12:39:56 PM EST ===
+DC lark-dc01.ad.larkspur.home.arpa, OS Windows Server 2025 Standard Evaluation 10.0 (26100); AD module 1.0.1.0 on PowerShell 7.6.10
+
+Right after New-ADUser:
+  A  pwdLastSet=134410524071167934   (12:40:07 PM) created 12:40:07 PM enabled=False PasswordExpired=False  expected by hypothesis: not 0
+  B  pwdLastSet=0                    (-) created 12:40:07 PM enabled=True PasswordExpired=True  expected by hypothesis: not 0
+  C  pwdLastSet=0                    (-) created 12:40:07 PM enabled=False PasswordExpired=True  expected by hypothesis: 0
+
+After Set-ADUser -ChangePasswordAtLogon $true on A:
+  D  pwdLastSet=0                    (-) created 12:40:07 PM enabled=False PasswordExpired=True  expected by hypothesis: 0
+
+Teardown: OU=Toolkit-Diag present afterwards: False
+DONE m9-diag-pwd

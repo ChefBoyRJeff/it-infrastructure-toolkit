@@ -1,0 +1,28 @@
+# Lint and test on every pull request and every push to main (M9). Runs the same script as the admin PC,
+# scripts/Invoke-ToolkitChecks.ps1: PSScriptAnalyzer on the hardened scripts and Pester with mocked AD, CIM and
+# remoting calls, using the Pester and PSScriptAnalyzer that come with the runner image (same as larkspur-ops-automation).
+# No credentials and no network access to any domain: nothing here can read or change AD.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Lint and test
+        shell: pwsh
+        run: ./scripts/Invoke-ToolkitChecks.ps1

@@ -1,0 +1,69 @@
+# Testing
+
+The three hardened scripts are tested two ways. Mocked tests prove the script's logic on any machine, and run on
+every pull request. Live tests prove what Active Directory and Windows actually do, and run by hand against the
+Larkspur home domain. Neither replaces the other: incident [m9-01](incidents/m9-01-must-change-password-not-set.md)
+passed every mocked test and was caught by the live test.
+
+## 1. Repository checks (automatic)
+
+```powershell
+./scripts/Invoke-ToolkitChecks.ps1
+```
+- PSScriptAnalyzer (`PSScriptAnalyzerSettings.psd1`) on the hardened files. Any warning or error fails.
+- Pester on `tests/*.Tests.ps1`. Every AD, CIM, event log and remoting call is mocked: no domain, no network, no
+  credentials. `tests/StandIns.ps1` defines stand-in functions for those commands, so the tests behave the same on
+  Linux (where they do not exist) and on Windows (where the real AD cmdlets would bind parameters differently).
+- Fails if a stand-in function is left behind after the tests.
+
+The GitHub workflow `.github/workflows/checks.yml` ("Lint and test") runs the same script on every pull request and
+push to `main`. It is a required check for `main`.
+
+| Area | Tests |
+|---|---|
+| `ToolkitCommon` module | 8 |
+| `AD-InactiveAccountReport.ps1` | 6 |
+| `Get-EndpointDiagnosticSnapshot.ps1` | 7 |
+| `NewHire-ProvisioningAutomation.ps1` | 19 |
+| **Total** | **40** |
+
+Results on 12-06-2026: 40 passed on Linux (development) and on the Windows admin PC (check 0.1 of the live run).
+
+## 2. Live tests (by hand)
+
+```powershell
+./tests/live/Invoke-LiveTests.ps1
+```
+Needs: the ActiveDirectory module, network access to `lark-dc01` (AD Web Services, port 9389) and `lark-hv01` (WinRM,
+5985), and the `LARKSPUR\jeff.admin` password, typed into a `Get-Credential` prompt. Takes 1 to 3 minutes. Writes
+`output/m9-live.txt` (gitignored) with GUIDs and e-mail addresses masked.
+
+| # | Checks |
+|---|---|
+| 0 | Repository checks on Windows; read the domain from a non-domain PC |
+| 1 | Create a temporary `OU=Toolkit-Test`: 2 groups, a disabled manager, an enabled idle user |
+| 2 | Inactive report: new account not reported, whole-domain read, threshold under 15 rejected, unreachable DC fails loudly |
+| 3 | New hire: `-WhatIf`; real create (disabled, `pwdLastSet` 0, manager, role groups only); password not logged; duplicate and missing group stopped by pre-flight; group-add failure rolled back |
+| 4 | Snapshot: this PC, `lark-hv01` over WinRM, a host that does not exist |
+| 5 | Teardown: delete the OU and every test account, then check nothing is left. Runs even after a failure |
+
+`tests/live/Test-PwdLastSetBehavior.ps1` is the diagnostic for m9-01. It creates three users with the plain AD
+cmdlets, reads `pwdLastSet` on each and deletes them.
+
+## Results
+
+| Run | Date and time (EST) | Result | Evidence |
+|---|---|---|---|
+| Environment check | 12-06-2026 12:07 PM | modules, DNS and ports OK | [m9-00](evidence/m9-00-environment.txt) |
+| Live run 1 | 12-06-2026 12:36 PM | 16 passed, 1 failed (3.2, m9-01) | [m9-01](evidence/m9-01-live-run1.txt) |
+| Diagnosis | 12-06-2026 12:39 PM | only disabled + password loses the flag | [m9-02](evidence/m9-02-diag-pwdlastset.txt) |
+| Live run 2 (after the fix) | 12-06-2026 12:40 PM | 17 passed, 0 failed | [m9-03](evidence/m9-03-live-run2.txt) |
+
+## Not covered
+
+- **A genuinely inactive account.** LastLogonDate cannot be set by hand and the home domain is under 90 days old;
+  mocked tests only.
+- **`-SyncServer` (Entra Connect delta sync).** There is no Entra Connect server in the home environment; mocked
+  tests only.
+- **More than one domain controller.** The home domain has one DC, so replication delay between DCs was not tested.
+  The new-hire script sends every read and write to the same `-Server` for this reason.

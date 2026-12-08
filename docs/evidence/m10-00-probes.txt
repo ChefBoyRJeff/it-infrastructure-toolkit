@@ -1,0 +1,112 @@
+# M10 evidence: read-only probes run before the rewrite, to measure what each data source returns over WinRM from the
+# non-domain admin PC on lark-hv01 and lark-dc01. Unedited output; the probe scripts mask GUIDs and e-mail addresses.
+# Probe 1 compares the sources; probe 2 shows how Windows Update labels pending and past updates.
+
+=== M10 probe, 12-08-2026 09:34:23 AM EST ===
+PC DESKTOP-0B2JDMT, PowerShell 7.6.10
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+
+--- lark-hv01.ad.larkspur.home.arpa ---
+  Os                 Windows Server 2025 Standard Evaluation 24H2 build 26100.33822; remote PowerShell 5.1.26100.33822
+  Session            user LARKSPUR\jeff.admin, local admin True, logon via WinRM
+  WuauservService    state Stopped, start mode Manual
+  UpdatePolicy       WSUS server set: False; UseWUServer: ; AUOptions: 3; NoAutoUpdate: 
+  GetHotFix          4 entries, 0 without InstalledOn; newest: KB5131079 Security Update 2026-11-29 | KB5131080 Security Update 2026-11-29 | KB5127690 Update 2026-11-29
+  WuaSession         created
+  WuaHistory         29 events; newest successful install (UTC): 2026-12-07 16:08 Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.651.0) - Current Channel (Broad) | 2026-12-06 16:08 Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.635.0) - Current Channel (Broad) | 2026-12-05 16:08 Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.618.0) - Current Channel (Broad); failed installs in last 29 events: 1
+  WuaSearchOffline   ResultCode 2 in 1.1 s; 1 not installed: [no severity] Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  WuaSearchOnline    ResultCode 2 in 7.9 s; 1 not installed: [no severity] Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  AutoUpdateResults  LastSearchSuccessDate (UTC) 2026-12-08 08:59; LastInstallationSuccessDate (UTC) 2026-12-01 15:54
+  RebootSystemInfo   ERROR 0x80070005 Creating an instance of the COM component with CLSID {<guid>} from the IClassFactory failed due to the following error: 80070005 Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)).
+  RebootRegistry     CBS RebootPending True; WU RebootRequired False
+  (whole call 11.8 s)
+
+--- lark-dc01.ad.larkspur.home.arpa ---
+  Os                 Windows Server 2025 Standard Evaluation 24H2 build 26100.33822; remote PowerShell 5.1.26100.33822
+  Session            user LARKSPUR\jeff.admin, local admin True, logon via WinRM
+  WuauservService    state Stopped, start mode Manual
+  UpdatePolicy       WSUS server set: False; UseWUServer: ; AUOptions: 3; NoAutoUpdate: 
+  GetHotFix          4 entries, 0 without InstalledOn; newest: KB5131079 Security Update 2026-12-01 | KB5131080 Security Update 2026-12-01 | KB5127690 Update 2026-12-01
+  WuaSession         created
+  WuaHistory         15 events; newest successful install (UTC): 2026-12-07 23:49 Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.656.0) - Current Channel (Broad) | 2026-12-06 23:49 Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.642.0) - Current Channel (Broad) | 2026-12-05 23:50 Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.624.0) - Current Channel (Broad); failed installs in last 15 events: 0
+  WuaSearchOffline   ResultCode 2 in 1.1 s; 1 not installed: [no severity] Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  WuaSearchOnline    ResultCode 2 in 2.8 s; 1 not installed: [no severity] Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  AutoUpdateResults  LastSearchSuccessDate (UTC) 2026-12-08 11:11; LastInstallationSuccessDate (UTC) 1601-01-01 00:00
+  RebootSystemInfo   ERROR 0x80070005 Creating an instance of the COM component with CLSID {<guid>} from the IClassFactory failed due to the following error: 80070005 Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED)).
+  RebootRegistry     CBS RebootPending False; WU RebootRequired False
+  (whole call 7.5 s)
+
+--- negative check: a host that does not exist ---
+  error type PSRemotingTransportException; FullyQualifiedErrorId ComputerNotFound,PSSessionStateBroken; message: Connecting to remote server lark-nohost.ad.larkspur.home.arpa failed with the following error message : The WinRM client cannot process the request because the server name cannot be resolved. For more information, see the about_Remote_Troubleshooting Help topic.
+
+DONE m10-probe
+
+=== M10 probe 2, 12-08-2026 09:36:25 AM EST ===
+PC DESKTOP-0B2JDMT, PowerShell 7.6.10
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+
+--- lark-hv01.ad.larkspur.home.arpa ---
+  PENDING (offline search, ResultCode 2): 1
+    categories [Definition Updates, Microsoft Defender Antivirus] severity [] downloaded True mandatory False :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  HISTORY newest 29 of 29 (date UTC | op 1=install 2=uninstall | result 2=ok 3=ok-with-errors 4=failed 5=aborted | HResult | client | categories :: title)
+    2026-12-07 16:08 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.651.0) - Current Channel (Broad)
+    2026-12-06 16:08 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.635.0) - Current Channel (Broad)
+    2026-12-05 16:08 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.618.0) - Current Channel (Broad)
+    2026-12-04 16:08 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.602.0) - Current Channel (Broad)
+    2026-12-03 16:08 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.586.0) - Current Channel (Broad)
+    2026-12-02 16:08 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.572.0) - Current Channel (Broad)
+    2026-12-01 16:07 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.558.0) - Current Channel (Broad)
+    2026-12-01 15:54 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.556.0) - Current Channel (Broad)
+    2026-12-01 15:13 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.555.0) - Current Channel (Broad)
+    2026-11-30 18:29 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.544.0) - Current Channel (Broad)
+    2026-11-29 18:28 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.529.0) - Current Channel (Broad)
+    2026-11-29 17:22 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [] :: Intel - Net - 12.19.2.57
+    2026-11-29 17:22 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [EU Browser Choice Update-For Europe Only, Windows Server 2019, Windows Server, version 1903 and later] :: Windows Malicious Software Removal Tool x64 - v5.147 (KB890830)
+    2026-11-29 17:19 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [Windows Security platform] :: Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+    2026-11-29 17:19 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [] :: 2026-11 Security Update (KB5131080) (26100.33822)
+    2026-11-29 17:16 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.527.0) - Current Channel (Broad)
+    2026-11-29 17:07 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [] :: 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-29 17:06 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.524.0) - Current Channel (Broad)
+    2026-11-29 17:06 | op 1 | result 2 | 0x00000000 | MoUpdateOrchestrator | [Microsoft Defender Antivirus] :: Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)
+    2026-11-28 22:25 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.514.0) - Current Channel (Broad)
+    2026-11-28 20:10 | op 1 | result 2 | 0x00000000 | Acquisition;setup-StartProductInstallWithOptionsAsync | [] :: 9NRZT3Q9R3DL-Microsoft.WindowsAppRuntime.2
+    2026-11-28 20:09 | op 1 | result 2 | 0x00000000 | Acquisition;setup-StartProductInstallWithOptionsAsync | [] :: 9NRZT3Q9R3DL-Microsoft.WindowsAppRuntime.2
+    2026-11-28 20:07 | op 1 | result 2 | 0x00000000 | Device Driver Retrieval Client | [] :: Intel - SoftwareComponent - 1.46.2024.221
+    2026-11-28 20:07 | op 1 | result 2 | 0x00000000 | Device Driver Retrieval Client | [] :: Intel - SoftwareComponent - 1.74.210.0
+    2026-11-28 20:07 | op 1 | result 2 | 0x00000000 | Device Driver Retrieval Client | [] :: Intel - SoftwareComponent - 2428.6.4.0
+    2026-11-28 20:07 | op 1 | result 4 | 0x80240016 | Device Driver Retrieval Client | [] :: Intel - SoftwareComponent - 1.46.2024.221
+    2026-11-28 20:07 | op 1 | result 2 | 0x00000000 | Device Driver Retrieval Client | [] :: Intel - Extension - 2405.6.0.0
+    2026-11-28 20:07 | op 1 | result 2 | 0x00000000 | Device Driver Retrieval Client | [] :: Intel - Ports - 2405.6.0.0
+    2026-11-28 20:07 | op 1 | result 2 | 0x00000000 | Device Driver Retrieval Client | [] :: Intel - System - 2433.6.3.0
+  CBS RebootPending key present: True; subkeys: 0
+  Last boot (local time on server): 2026-12-01 10:57
+  PendingFileRenameOperations entries: 62
+  (whole call 1.4 s)
+
+--- lark-dc01.ad.larkspur.home.arpa ---
+  PENDING (offline search, ResultCode 2): 1
+    categories [Definition Updates, Microsoft Defender Antivirus] severity [] downloaded True mandatory False :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  HISTORY newest 15 of 15 (date UTC | op 1=install 2=uninstall | result 2=ok 3=ok-with-errors 4=failed 5=aborted | HResult | client | categories :: title)
+    2026-12-07 23:49 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.656.0) - Current Channel (Broad)
+    2026-12-06 23:49 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.642.0) - Current Channel (Broad)
+    2026-12-05 23:50 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.624.0) - Current Channel (Broad)
+    2026-12-04 23:49 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.608.0) - Current Channel (Broad)
+    2026-12-03 23:39 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26110.5) - Current Channel (Staged)
+    2026-12-03 23:38 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.592.0) - Current Channel (Broad)
+    2026-12-02 23:38 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.576.0) - Current Channel (Broad)
+    2026-12-02 16:17 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.572.0) - Current Channel (Broad)
+    2026-12-01 16:17 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.558.0) - Current Channel (Broad)
+    2026-12-01 15:32 | op 1 | result 2 | 0x00000000 | SConfig | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.556.0) - Current Channel (Broad)
+    2026-12-01 15:32 | op 1 | result 2 | 0x00000000 | SConfig | [] :: 2026-11 Security Update (KB5131080) (26100.33822)
+    2026-12-01 15:32 | op 1 | result 2 | 0x00000000 | SConfig | [] :: 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-30 18:40 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.544.0) - Current Channel (Broad)
+    2026-11-29 18:29 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Staged)
+    2026-11-29 18:20 | op 1 | result 2 | 0x00000000 | Windows Defender | [Microsoft Defender Antivirus] :: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.529.0) - Current Channel (Broad)
+  CBS RebootPending key present: False; subkeys: 0
+  Last boot (local time on server): 2026-12-02 18:27
+  PendingFileRenameOperations entries: 0
+  (whole call 1.4 s)
+
+DONE m10-probe2

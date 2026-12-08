@@ -1,0 +1,55 @@
+# M10 evidence: live run of tests/live/Test-WindowsUpdateCompliance.ps1. 13 of 13 passed. Unedited output; the script
+# masks GUIDs and e-mail addresses.
+
+=== M10 live tests, 12-08-2026 09:52:25 AM EST ===
+PC DESKTOP-0B2JDMT, PowerShell 7.6.10, toolkit 5a9937b + working tree changes
+
+--- 0. Checks on this PC (same script as GitHub) ---
+  PSScriptAnalyzer 1.25.0
+    no errors or warnings in 6 file(s)
+  Tests Passed: 64, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  ALL CHECKS PASSED
+  PASS 0.1: Invoke-ToolkitChecks on Windows - exit code 0
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+
+--- 1. Both servers, cached scan results (default) ---
+  run took 6.6 s
+    LARK-HV01: NonCompliant - reboot pending (Component Based Servicing)
+      Windows Server 2025 Standard Evaluation 24H2 build 26100.33822; last OS update 2026-11-29 KB5131079 (9 days); scan 2026-12-08T08:59:32Z UTC (0 days, Cached (last scan))
+      pending: required 0, definition 1, optional 0; reboot pending True; pending file renames 62; unresolved failed installs 0; errors 0
+        pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+    LARK-DC01: Compliant
+      Windows Server 2025 Standard Evaluation 24H2 build 26100.33822; last OS update 2026-12-01 KB5131079 (7 days); scan 2026-12-08T11:11:29Z UTC (0 days, Cached (last scan))
+      pending: required 0, definition 1, optional 0; reboot pending False; pending file renames 0; unresolved failed installs 0; errors 0
+        pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  PASS 1.1: Both servers reached over WinRM, every fact collected - statuses: LARK-HV01=NonCompliant, LARK-DC01=Compliant
+  PASS 1.2: Definition updates listed but not counted - definition updates pending: hv01 1, dc01 1; reasons mentioning them: 0
+  PASS 1.3: Every reason backed by its fact, and every failing fact has its reason - hv01 reboot pending True, dc01 reboot pending False
+  PASS 1.4: Report agrees with a separate direct read of the same facts - LARK-DC01: newest hotfix 2026-12-01, CBS key False, WU key False; LARK-HV01: newest hotfix 2026-11-29, CBS key True, WU key False
+
+--- 2. Both servers, -OnlineScan (asks the update service now; nothing is downloaded) ---
+  run took 36.7 s
+    LARK-HV01: NonCompliant - reboot pending (Component Based Servicing)
+      Windows Server 2025 Standard Evaluation 24H2 build 26100.33822; last OS update 2026-11-29 KB5131079 (9 days); scan 2026-12-08T08:59:32Z UTC (0 days, Online (this run))
+      pending: required 0, definition 1, optional 0; reboot pending True; pending file renames 62; unresolved failed installs 0; errors 0
+        pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+    LARK-DC01: Compliant
+      Windows Server 2025 Standard Evaluation 24H2 build 26100.33822; last OS update 2026-12-01 KB5131079 (7 days); scan 2026-12-08T11:11:29Z UTC (0 days, Online (this run))
+      pending: required 0, definition 1, optional 0; reboot pending False; pending file renames 0; unresolved failed installs 0; errors 0
+        pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+  PASS 2.1: Online scan on both servers, every fact collected - statuses: LARK-HV01=NonCompliant, required pending 0, LARK-DC01=Compliant, required pending 0
+  PASS 2.2: Online scan: reasons backed by facts - checked both servers
+
+--- 3. Failure reasons ---
+  PASS 3.1: Host that does not exist: Unreachable with the reason - Connecting to remote server lark-nohost.ad.larkspur.home.arpa failed with the following error message : The WinRM client cannot process the request because the server name cannot be resolved. For more information, see the about_Remote_Troubleshooting Help topic. (0.1 s)
+  PASS 3.2: Account that does not exist: Unreachable with the reason - Connecting to remote server lark-dc01.ad.larkspur.home.arpa failed with the following error message : Access is denied. For more information, see the about_Remote_Troubleshooting Help topic. (0.1 s)
+  PASS 3.3: Bad host first does not stop the good one - statuses: lark-nohost.ad.larkspur.home.arpa=Unreachable, LARK-DC01=Compliant
+
+--- 4. Inputs and output ---
+  PASS 4.1: List file: comment, blank line and duplicate skipped - 2 computers from 5 lines
+  PASS 4.2: CSV and JSON written and match the results - CSV rows 2, JSON entries 2, CSV columns 18
+  PASS 4.3: Command line from before M10 (-StaleDaysThreshold) still works - statuses: LARK-HV01=NonCompliant, LARK-DC01=Compliant
+
+SUMMARY: 13 passed, 0 failed
+DONE m10-live

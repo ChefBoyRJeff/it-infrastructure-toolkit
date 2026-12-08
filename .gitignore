@@ -4,6 +4,7 @@
 /output/
 DiagnosticSnapshot_*
 InactiveAccounts_*
+PatchCompliance_*
 
 # Local configuration and secrets
 *.local.psd1

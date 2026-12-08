@@ -1,9 +1,11 @@
 # Testing
 
-The three hardened scripts are tested two ways. Mocked tests prove the script's logic on any machine, and run on
+The four hardened scripts are tested two ways. Mocked tests prove the script's logic on any machine, and run on
 every pull request. Live tests prove what Active Directory and Windows actually do, and run by hand against the
-Larkspur home domain. Neither replaces the other: incident [m9-01](incidents/m9-01-must-change-password-not-set.md)
-passed every mocked test and was caught by the live test.
+Larkspur home domain and servers. Neither replaces the other: incident
+[m9-01](incidents/m9-01-must-change-password-not-set.md) passed every mocked test and was caught by the live test. In
+M10 the order was reversed: read-only probes measured the real servers first, and incident
+[m10-01](incidents/m10-01-systeminfo-access-denied.md) changed the design before any code was written.
 
 ## 1. Repository checks (automatic)
 
@@ -11,9 +13,11 @@ passed every mocked test and was caught by the live test.
 ./scripts/Invoke-ToolkitChecks.ps1
 ```
 - PSScriptAnalyzer (`PSScriptAnalyzerSettings.psd1`) on the hardened files. Any warning or error fails.
-- Pester on `tests/*.Tests.ps1`. Every AD, CIM, event log and remoting call is mocked: no domain, no network, no
-  credentials. `tests/StandIns.ps1` defines stand-in functions for those commands, so the tests behave the same on
-  Linux (where they do not exist) and on Windows (where the real AD cmdlets would bind parameters differently).
+- Pester on `tests/*.Tests.ps1`. Every AD, CIM, event log, hotfix, Windows Update and remoting call is mocked: no
+  domain, no network, no credentials. `tests/StandIns.ps1` defines stand-in functions for those commands, so the
+  tests behave the same on Linux (where they do not exist) and on Windows (where the real AD cmdlets would bind
+  parameters differently). `New-Object -ComObject` only exists on Windows, so its stand-in takes `-ComObject` and
+  passes every other call to the real `New-Object`.
 - Fails if a stand-in function is left behind after the tests.
 
 The GitHub workflow `.github/workflows/checks.yml` ("Lint and test") runs the same script on every pull request and
@@ -25,11 +29,15 @@ push to `main`. It is a required check for `main`.
 | `AD-InactiveAccountReport.ps1` | 6 |
 | `Get-EndpointDiagnosticSnapshot.ps1` | 7 |
 | `NewHire-ProvisioningAutomation.ps1` | 19 |
-| **Total** | **40** |
+| `WindowsUpdate-ComplianceReport.ps1` | 24 |
+| **Total** | **64** |
 
-Results on 12-06-2026: 40 passed on Linux (development) and on the Windows admin PC (check 0.1 of the live run).
+Results: 40 passed on 12-06-2026 (M9), and 64 passed on 12-08-2026 (M10), each on Linux (development) and on the
+Windows admin PC (check 0.1 of each live run).
 
 ## 2. Live tests (by hand)
+
+### M9: Active Directory and endpoint scripts
 
 ```powershell
 ./tests/live/Invoke-LiveTests.ps1
@@ -50,6 +58,26 @@ Needs: the ActiveDirectory module, network access to `lark-dc01` (AD Web Service
 `tests/live/Test-PwdLastSetBehavior.ps1` is the diagnostic for m9-01. It creates three users with the plain AD
 cmdlets, reads `pwdLastSet` on each and deletes them.
 
+### M10: Windows Update compliance
+
+```powershell
+./tests/live/Test-WindowsUpdateCompliance.ps1
+```
+Read only: nothing is installed, downloaded or changed. Needs WinRM (5985) to `lark-hv01` and `lark-dc01` and the
+`LARKSPUR\jeff.admin` password, typed into a `Get-Credential` prompt. Takes about 2 minutes, most of it the online
+scan. Writes `output/m10-live.txt` (gitignored) with GUIDs and e-mail addresses masked.
+
+| # | Checks |
+|---|---|
+| 0 | Repository checks on Windows |
+| 1 | Both servers, cached scan results: every fact collected; definition updates listed but not counted; every reason backed by its fact; the report agrees with a separate direct read of the hotfix date and reboot keys |
+| 2 | Both servers with `-OnlineScan`: every fact collected, reasons backed by facts |
+| 3 | A host that does not exist and an account that does not exist are `Unreachable` with the WinRM reason; a bad host first does not stop the next one |
+| 4 | List file (comment, blank line, duplicate); CSV and JSON match the results; the pre-M10 command line (`-StaleDaysThreshold`) still works |
+
+The probes that came before the build are in `docs/evidence/m10-00-probes.txt`. They were scratch scripts, not part
+of the repository; their output is kept as evidence of what the design was based on.
+
 ## Results
 
 | Run | Date and time (EST) | Result | Evidence |
@@ -58,6 +86,8 @@ cmdlets, reads `pwdLastSet` on each and deletes them.
 | Live run 1 | 12-06-2026 12:36 PM | 16 passed, 1 failed (3.2, m9-01) | [m9-01](evidence/m9-01-live-run1.txt) |
 | Diagnosis | 12-06-2026 12:39 PM | only disabled + password loses the flag | [m9-02](evidence/m9-02-diag-pwdlastset.txt) |
 | Live run 2 (after the fix) | 12-06-2026 12:40 PM | 17 passed, 0 failed | [m9-03](evidence/m9-03-live-run2.txt) |
+| M10 probes (read only) | 12-08-2026 09:34 AM and 09:36 AM | data sources measured; m10-01 found | [m10-00](evidence/m10-00-probes.txt) |
+| M10 live run 1 | 12-08-2026 09:52 AM | 13 passed, 0 failed | [m10-01](evidence/m10-01-live-run1.txt) |
 
 ## Not covered
 
@@ -65,5 +95,8 @@ cmdlets, reads `pwdLastSet` on each and deletes them.
   mocked tests only.
 - **`-SyncServer` (Entra Connect delta sync).** There is no Entra Connect server in the home environment; mocked
   tests only.
+- **Windows Update on other systems.** Tested on two Windows Server 2025 servers that get updates straight from
+  Microsoft. Not tested against a WSUS-managed computer, Windows 11, or a computer with a failed cumulative update
+  (the unresolved-failure rule is covered by mocked tests only).
 - **More than one domain controller.** The home domain has one DC, so replication delay between DCs was not tested.
   The new-hire script sends every read and write to the same `-Server` for this reason.

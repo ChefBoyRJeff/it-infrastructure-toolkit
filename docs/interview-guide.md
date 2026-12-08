@@ -82,3 +82,73 @@ myself. The evidence files are unedited output from those runs.
 **What's the difference between authentication and authorization here?**
 `-Credential` authenticates me to the DC. What the account may do (create users in an OU, change group membership)
 is authorization, set by delegation on those objects. The new hire's role file controls their authorization.
+
+# Interview guide: Windows Update compliance (M10)
+
+Again **hands-on project work against my home servers**, not production experience.
+
+## 3-minute walkthrough
+
+1. **Problem.** The old patch report looked at one thing, the newest hotfix date. It called every failure
+   "Unreachable" with no reason, its help promised a pending-update count that didn't exist, and a missing date
+   counted as stale (in PowerShell, `$null` is less than any date).
+2. **Measure first.** Before writing code I ran two read-only probes against both servers over WinRM. They showed
+   three things that changed the design:
+   - the only pending update on both servers was a Microsoft Defender definition, released several times a day;
+   - the Windows Update reboot check is denied over WinRM even for an administrator (incident m10-01);
+   - my Hyper-V host really has a pending reboot.
+3. **What I built.**
+   - The server only collects facts; my PC applies five rules and gives a reason for each finding.
+   - Five statuses. `Incomplete` means a fact is missing, so the report never calls a server compliant because a
+     check couldn't run.
+   - 24 mocked tests (64 in the repository), then 13 live checks against both servers.
+4. **Result.** `lark-dc01` Compliant, `lark-hv01` NonCompliant with "reboot pending (Component Based Servicing)". A
+   separate direct read of the same registry keys and hotfix dates agreed with the report (live check 1.4).
+5. **Show.** `docs/evidence/m10-00-probes.txt` (what the design is based on), the incident, then the live run.
+
+## Deep dive topics (10 minutes)
+
+| Topic | Points |
+|---|---|
+| Choosing data sources | `Get-HotFix` lists only Component Based Servicing updates, which is exactly "OS patches", and is a weakness for anything else. WUA history is complete, but its newest entry is almost always a Defender definition, and its categories were empty for the November security update. Each fact comes from the source that answers it. |
+| Definition updates | Identified by WUA's own `Definition Updates` category on the pending update, not by matching titles. Counting them would make every server permanently non-compliant, and a report that is always red gets ignored. |
+| Remote WUA | Microsoft documents which WUA interfaces remote callers can use. Search, history and the Automatic Updates results are on the list; `ISystemInformation` is not, which explains the access denied. Downloading and installing aren't allowed remotely either, which suits a read-only report. |
+| Facts remote, rules local | The remote code only has to run in Windows PowerShell 5.1. The rules are plain PowerShell 7 code with tests for each rule and each boundary. One test sends the data through the same serializer WinRM uses, because an empty list that came back as "nothing" would have turned every server `Incomplete`. |
+| Unreachable vs Error | A `PSRemotingTransportException` means the connection failed: name not resolved, access denied, WinRM off. Each needs a different fix, so the exact message is kept. Anything else means it connected and the collection broke. |
+| Cached vs online scan | Cached takes about 1 s per server and puts no load on the update service, but it is only as current as the last scan, so scan age is a rule. Online takes seconds to a minute and shows what is available right now. |
+
+## The hardest problem (m10-01) in STAR form
+
+- **Situation:** I planned to read "reboot required" from the Windows Update API, the usual way.
+- **Task:** confirm every data source works over WinRM before building on it.
+- **Action:**
+  - Probed each source on both servers and recorded the result.
+  - `Microsoft.Update.SystemInfo` returned `0x80070005` (access denied), although the same session was a local
+    administrator and the other WUA objects worked.
+  - Found the reason in Microsoft's list of interfaces available to remote callers, and switched to the two registry
+    keys Windows sets for a pending restart.
+- **Result:** the reboot rule works on both servers, and a separate direct read agrees with it. The incident write-up
+  separates what is documented from what is inferred and not tested (that the call works in a local console
+  session). My prediction that every WUA object would work was wrong, and the write-up says so.
+
+## Likely questions
+
+**Why not WSUS, Intune or Azure Update Manager?**
+In a real environment I would use one of those for reporting across many machines. This script is for a quick check
+of a few servers, or a site without that tooling. For Azure and Arc-enabled servers, Azure Update Manager does
+assessment and patching.
+
+**Why doesn't it install updates?**
+It's a report. Installing is a change that needs a maintenance window and approval, and WUA doesn't allow remote
+installation anyway. Separating "detect" from "change" is deliberate.
+
+**What would you change for production?**
+- Run it as a dedicated account with only the remote rights it needs, not a domain admin.
+- Run it on a schedule and send the JSON to a log system with an alert on `NonCompliant`.
+- Test it against WSUS-managed clients and Windows 11.
+- Add the security update release date, so patch age is measured against the latest release instead of a fixed
+  35 days.
+
+**What is still unexplained?**
+Why `lark-hv01` shows a pending reboot after its last boot. The report flags it correctly; the cause is open, and the
+next step is a planned reboot of the host followed by a rerun.

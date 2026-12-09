@@ -89,6 +89,14 @@ One WinRM call per computer collects **facts**. The **rules** run on the admin P
 - Live, 12-08-2026, 13 of 13 (`docs/evidence/m10-01-live-run1.txt`), against `lark-hv01` and `lark-dc01` from the
   non-domain admin PC: cached and online scans, a separate direct read that agrees with the report, a host that does
   not exist, an account that does not exist, a list file, and the pre-M10 command line.
+- Verification runs with real changes:
+  - 12-08-2026, after `lark-hv01` was rebooted: NonCompliant (reboot pending) became Compliant
+    (`docs/evidence/m10-02-after-reboot.txt`).
+  - 12-09-2026, the morning after Patch Tuesday: both servers NonCompliant with `KB5134635` (2026-12 security update)
+    and `KB5137282` (.NET Framework) pending, `lark-hv01` also `KB890830` (Malicious Software Removal Tool); the
+    Defender definition listed and not counted (`docs/evidence/m10-03-patch-tuesday.txt`).
+  - 12-09-2026, after installing those updates and rebooting: both servers Compliant on build 26100.34029
+    (`docs/evidence/m10-04-after-updates.txt`).
 
 ## Requirements
 PowerShell 7.2 or later on the computer running the script. Targets need WinRM and an administrator credential. The

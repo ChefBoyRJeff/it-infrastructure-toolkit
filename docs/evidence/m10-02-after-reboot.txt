@@ -1,0 +1,33 @@
+# M10 evidence: lark-hv01 after Jeff rebooted it and installed the pending Defender definition, 12-08-2026. Run with
+# scratch/m10-verify.ps1: a direct read of each server's last boot and newest OS update, then the merged report (toolkit
+# 6f23d5c) with cached results and with -OnlineScan. Read only. Unedited output; the script masks GUIDs and e-mail addresses.
+# Compare with docs/evidence/m10-01-live-run1.txt (09:52 AM the same day): hv01 went from NonCompliant (reboot pending,
+# 62 pending file renames) to Compliant (no reboot pending, 0 renames). What set the reboot flag after the 12-01 boot was
+# not determined before the reboot cleared it.
+
+=== M10 verify after the lark-hv01 reboot, 12-08-2026 10:11:49 AM EST ===
+toolkit 6f23d5c, PowerShell 7.6.10
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+
+--- Direct read: last boot and newest OS update ---
+  LARK-DC01: last boot 12-08-2026 10:09 AM (server time), build 26100.33822, newest OS update KB5131079, KB5131080, KB5127690 on 12-01-2026, 4 hotfixes
+  LARK-HV01: last boot 12-08-2026 10:08 AM (server time), build 26100.33822, newest OS update KB5131079, KB5131080, KB5127690 on 11-29-2026, 4 hotfixes
+
+--- WindowsUpdate-ComplianceReport.ps1, cached scan results ---
+  took 4.5 s
+  LARK-HV01: Compliant
+    last OS update 2026-11-29 (9 days); reboot pending False; pending file renames 0; required 0, definition 0, optional 0; unresolved failures 0; errors 0
+  LARK-DC01: Compliant
+    last OS update 2026-12-01 (7 days); reboot pending False; pending file renames 0; required 0, definition 1, optional 0; unresolved failures 0; errors 0
+      pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+
+--- WindowsUpdate-ComplianceReport.ps1, -OnlineScan ---
+  took 33.1 s
+  LARK-HV01: Compliant
+    last OS update 2026-11-29 (9 days); reboot pending False; pending file renames 0; required 0, definition 0, optional 0; unresolved failures 0; errors 0
+  LARK-DC01: Compliant
+    last OS update 2026-12-01 (7 days); reboot pending False; pending file renames 0; required 0, definition 1, optional 0; unresolved failures 0; errors 0
+      pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.660.0) - Current Channel (Broad)
+
+DONE m10-verify

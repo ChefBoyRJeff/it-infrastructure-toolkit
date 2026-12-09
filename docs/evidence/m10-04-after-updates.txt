@@ -1,0 +1,31 @@
+# M10 evidence: 12-09-2026, after the December updates were installed on lark-dc01 and lark-hv01 and both rebooted.
+# Same script as m10-02 and m10-03 (scratch/m10-verify.ps1; its first line keeps the title it was written with). Read only.
+# Unedited output; the script masks GUIDs and e-mail addresses.
+# Result: both servers Compliant on build 26100.34029 (was 26100.33822), newest OS updates KB5134634, KB5134635 and
+# KB5137282 on 12-09-2026, no reboot pending, nothing pending. This closes the cycle in m10-01 to m10-04: flagged,
+# fixed, flagged again by new updates, updated, Compliant.
+
+=== M10 verify after the lark-hv01 reboot, 12-09-2026 10:48:02 AM EST ===
+toolkit 6f23d5c, PowerShell 7.6.11
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+
+--- Direct read: last boot and newest OS update ---
+  LARK-DC01: last boot 12-09-2026 10:46 AM (server time), build 26100.34029, newest OS update KB5134634, KB5134635, KB5137282 on 12-09-2026, 4 hotfixes
+  LARK-HV01: last boot 12-09-2026 10:45 AM (server time), build 26100.34029, newest OS update KB5134634, KB5134635, KB5137282 on 12-09-2026, 5 hotfixes
+
+--- WindowsUpdate-ComplianceReport.ps1, cached scan results ---
+  took 13.2 s
+  LARK-HV01: Compliant
+    last OS update 2026-12-09 (0 days); reboot pending False; pending file renames 0; required 0, definition 0, optional 0; unresolved failures 0; errors 0
+  LARK-DC01: Compliant
+    last OS update 2026-12-09 (0 days); reboot pending False; pending file renames 0; required 0, definition 0, optional 0; unresolved failures 0; errors 0
+
+--- WindowsUpdate-ComplianceReport.ps1, -OnlineScan ---
+  took 37.2 s
+  LARK-HV01: Compliant
+    last OS update 2026-12-09 (0 days); reboot pending False; pending file renames 0; required 0, definition 0, optional 0; unresolved failures 0; errors 0
+  LARK-DC01: Compliant
+    last OS update 2026-12-09 (0 days); reboot pending False; pending file renames 0; required 0, definition 0, optional 0; unresolved failures 0; errors 0
+
+DONE m10-verify

@@ -88,13 +88,19 @@ of the repository; their output is kept as evidence of what the design was based
 | Live run 2 (after the fix) | 12-06-2026 12:40 PM | 17 passed, 0 failed | [m9-03](evidence/m9-03-live-run2.txt) |
 | M10 probes (read only) | 12-08-2026 09:34 AM and 09:36 AM | data sources measured; m10-01 found | [m10-00](evidence/m10-00-probes.txt) |
 | M10 live run 1 | 12-08-2026 09:52 AM | 13 passed, 0 failed | [m10-01](evidence/m10-01-live-run1.txt) |
+| M10 after the `lark-hv01` reboot | 12-08-2026 10:11 AM | `lark-hv01` NonCompliant -> Compliant (reboot flag cleared) | [m10-02](evidence/m10-02-after-reboot.txt) |
+| M10 after Patch Tuesday, before installing | 12-09-2026 09:22 AM | both NonCompliant: December security updates pending | [m10-03](evidence/m10-03-patch-tuesday.txt) |
+| M10 after installing the December updates | 12-09-2026 10:48 AM | both Compliant, build 26100.34029 | [m10-04](evidence/m10-04-after-updates.txt) |
+
+Runs m10-02 to m10-04 used a scratch wrapper (not in the repository) that reads each server's last boot and newest OS
+update directly, then runs the merged report with cached results and with `-OnlineScan`.
 
 ## Not covered
 
 - **A genuinely inactive account.** LastLogonDate cannot be set by hand and the home domain is under 90 days old;
   mocked tests only.
-- **`-SyncServer` (Entra Connect delta sync).** There is no Entra Connect server in the home environment; mocked
-  tests only.
+- **`-SyncServer` (Entra Connect delta sync).** Not tested live yet; mocked tests only. This line used to say there
+  was no Entra Connect server at home, which was wrong: lark-sync01 runs Entra Connect Sync, so it can be tested.
 - **Windows Update on other systems.** Tested on two Windows Server 2025 servers that get updates straight from
   Microsoft. Not tested against a WSUS-managed computer, Windows 11, or a computer with a failed cumulative update
   (the unresolved-failure rule is covered by mocked tests only).

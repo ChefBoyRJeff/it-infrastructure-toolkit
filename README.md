@@ -1,71 +1,23 @@
 # IT Infrastructure Toolkit
 
-A collection of PowerShell and Power Query scripts built to automate enterprise IT
-operations across identity management, endpoint compliance, virtualization, licensing,
-and onboarding. These are sanitized, generalized versions of tools originally developed
-to support enterprise infrastructure across a multi-site, multi-business-unit environment.
+[![checks](https://github.com/ChefBoyRJeff/it-infrastructure-toolkit/actions/workflows/checks.yml/badge.svg)](https://github.com/ChefBoyRJeff/it-infrastructure-toolkit/actions/workflows/checks.yml)
 
-## Contents
+PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding new hires in Active Directory, finding inactive accounts, checking Windows Update compliance and pulling a quick health snapshot from a server. They started as generalized versions of scripts I used at work. Four of them are now rebuilt, tested with mocked Pester tests on every pull request, and tested live against my home Active Directory domain (`ad.larkspur.home.arpa`) and its two Windows Server 2025 servers.
 
-| Script | Purpose |
-|---|---|
-| `AD-InactiveAccountReport.ps1` | Flags inactive Active Directory accounts for security review and cleanup. **Hardened and tested (M9)** |
-| `SharePoint-BulkPermissionAudit.ps1` | Audits SharePoint Online site permissions, flags external/broad access |
-| `Intune-DeviceComplianceReport.ps1` | Pulls device compliance status via Microsoft Graph |
-| `AssetLifecycle_PowerQuery.pq` | Tracks IT asset age and lifecycle stage in Excel via Power Query |
-| `AssetForecast-Export.ps1` | Forecasts upcoming hardware refresh needs and estimated cost by year |
-| `VMware-VMHealthCheck.ps1` | Flags aging/orphaned VMware snapshots and VM resource issues |
-| `M365-LicenseUsageReport.ps1` | Identifies unused or underutilized Microsoft 365 licenses |
-| `NewHire-ProvisioningAutomation.ps1` | Creates a new hire's AD account with role-based groups. **Hardened and tested (M9)** |
-| `WindowsUpdate-ComplianceReport.ps1` | Reports Windows Update compliance with the reason for every finding. **Hardened and tested (M10)** |
-| `Get-EndpointDiagnosticSnapshot.ps1` | Collects a triage snapshot from one or more Windows endpoints. **Hardened and tested (M9)** |
+> **Status:** 4 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 64 mocked tests pass in GitHub Actions; 30 live checks passed against the home domain and servers. The other 6 scripts are the originals and are not tested. See [Scripts](#scripts).
 
-Each script has its own README in the [`docs/`](docs/) folder with usage details,
-parameters, and requirements.
-
-## Hardened scripts (M9, M10)
-
-### M9: Active Directory and endpoint scripts
-
-Three scripts were rebuilt to a production-minded standard and tested against a real (home) Active Directory domain,
-`ad.larkspur.home.arpa`, on 12-06-2026.
-
-| Script | Main changes | Tests |
+## Scripts
+| Script | What it does | State |
 |---|---|---|
-| `NewHire-ProvisioningAutomation.ps1` | Groups from a reviewed role file instead of copying the manager's; 24-character random password never shown; created disabled; pre-flight checks, `-WhatIf` and rollback; "must change password" verified after creation | 19 mocked, 6 live |
-| `AD-InactiveAccountReport.ps1` | `-Server`/`-Credential`/`-SearchBase`; enabled users filtered on the DC; never-used accounts separated from new ones; 15-day minimum because LastLogonDate lags 9 to 14 days; fails instead of writing an empty report | 6 mocked, 4 live |
-| `Get-EndpointDiagnosticSnapshot.ps1` | Works in PowerShell 7 (the old `Get-Service -ComputerName` does not exist there); one WinRM call per computer; structured JSON; per-section errors; unreachable computers reported with the reason | 7 mocked, 3 live |
+| `NewHire-ProvisioningAutomation.ps1` | Creates a new hire's AD account from a role file | Rebuilt, 19 mocked + 6 live tests |
+| `AD-InactiveAccountReport.ps1` | Finds enabled accounts nobody has signed in to | Rebuilt, 6 mocked + 4 live tests |
+| `Get-EndpointDiagnosticSnapshot.ps1` | Collects uptime, disks, memory, stopped services and recent errors from servers | Rebuilt, 7 mocked + 3 live tests |
+| `WindowsUpdate-ComplianceReport.ps1` | Says whether each server is patched, and why not | Rebuilt, 24 mocked + 13 live tests |
+| `M365-LicenseUsageReport.ps1`, `Intune-DeviceComplianceReport.ps1`, `SharePoint-BulkPermissionAudit.ps1`, `VMware-VMHealthCheck.ps1`, `AssetForecast-Export.ps1`, `AssetLifecycle_PowerQuery.pq` | Licensing, device compliance, SharePoint permissions, VMware snapshots and hardware refresh planning | Original, not tested |
 
-Shared by all hardened scripts: `modules/ToolkitCommon` (JSON-lines log, module check, cryptographic password generator).
-Details, design decisions and breaking changes are in each script's page under [`docs/`](docs/).
+Each script has a page in [`docs/`](docs/) with its parameters and what it needs. The rebuilt ones need PowerShell 7.2 or later, and the AD ones need RSAT. `Get-Help .\<script>.ps1 -Full` shows the same help.
 
-**Incident found by the live tests:** [m9-01](docs/incidents/m9-01-must-change-password-not-set.md). A disabled
-account created by `New-ADUser` with `-ChangePasswordAtLogon $true` did not get "must change password at next logon".
-It passed every mocked test, was diagnosed with a hypothesis that turned out to be partly wrong, and is now fixed and
-verified.
-
-### M10: Windows Update compliance
-
-`WindowsUpdate-ComplianceReport.ps1` was rebuilt on 12-08-2026 and tested against the two Windows Server 2025 servers
-in the home domain. The old version reported only the newest hotfix date, called every error "Unreachable" with no
-reason, promised a pending-update count it never collected, and counted a missing date as stale.
-
-Before writing code, two read-only probes measured what each data source returns over WinRM
-([m10-00](docs/evidence/m10-00-probes.txt)). They changed the design:
-- Microsoft Defender definition updates are pending almost all the time, so they are listed but not counted.
-- The reboot check through the Windows Update API is denied over WinRM, even for an administrator. Incident
-  [m10-01](docs/incidents/m10-01-systeminfo-access-denied.md) explains why, from Microsoft's documentation. The check
-  reads the registry instead.
-- `lark-hv01` has a real pending reboot, which the report now flags.
-
-| Change | Tests |
-|---|---|
-| Five rules (pending updates, OS patch age, scan freshness, reboot pending, unresolved failed installs), each with a reason; statuses `Compliant`, `NonCompliant`, `Incomplete`, `Unreachable` (with the WinRM error) and `Error`; facts collected remotely, rules applied locally; `-Credential`, list file, `-OnlineScan`, CSV + JSON | 24 mocked, 13 live ([m10-01](docs/evidence/m10-01-live-run1.txt)) |
-
-Details: [docs/WindowsUpdate-ComplianceReport.README.md](docs/WindowsUpdate-ComplianceReport.README.md).
-
-### Architecture
-
+## Architecture
 ```mermaid
 flowchart LR
     PC["Admin PC (not domain-joined)<br/>PowerShell 7 + RSAT"]
@@ -75,80 +27,59 @@ flowchart LR
     PC -- "AD cmdlets, AD Web Services 9389<br/>NewHire, InactiveAccountReport" --> DC
     PC -- "WinRM 5985<br/>EndpointDiagnosticSnapshot, WindowsUpdate-ComplianceReport" --> HV
     PC -- "WinRM 5985<br/>WindowsUpdate-ComplianceReport" --> DC
-    PC -. "push / pull request" .-> GH
+    PC -. "pull request" .-> GH
 ```
 
-### Repository structure
+I run everything from my own PC, which is not joined to the domain, so every script takes `-Server` or `-ComputerName` and `-Credential`. That turned out to be a good test on its own: a script that only works on a domain-joined admin box hides a lot of assumptions.
 
-```
-*.ps1, *.pq                        scripts (4 hardened, 6 original)
-config/newhire-roles.psd1          role -> department, title, groups
-modules/ToolkitCommon/             shared helpers for the hardened scripts
-scripts/Invoke-ToolkitChecks.ps1   PSScriptAnalyzer + Pester; same command locally and in GitHub
-tests/*.Tests.ps1                  mocked Pester tests (64)
-tests/live/                        live tests against the home domain and servers (run by hand)
-docs/                              per-script pages, testing.md, incidents/, evidence/
-.github/workflows/checks.yml       "Lint and test" on every pull request
-```
+## New hires and inactive accounts
+The old new-hire script copied the manager's groups, which is how people end up with access they shouldn't have. Now groups come from `config/newhire-roles.psd1`, which only changes through a pull request. The account is created disabled with a 24-character random password nobody sees, every check runs before anything is created (manager, groups, OU, duplicate names), and if a step fails halfway it rolls back what it made. `-WhatIf` runs the checks and creates nothing.
 
-### Checks and testing
+The live tests found a real problem the mocks couldn't: a **disabled** account created by `New-ADUser -ChangePasswordAtLogon $true` did not get "must change password at next logon", while an enabled one did. The script now sets the flag after creating the account, reads it back and rolls back if it isn't set. I still don't know why the cmdlet behaves that way, and the write-up says so. Details: [m9-01](docs/incidents/m9-01-must-change-password-not-set.md).
 
-```powershell
-./scripts/Invoke-ToolkitChecks.ps1      # lint + 64 mocked tests, no domain needed
-./tests/live/Invoke-LiveTests.ps1       # M9 live tests: creates and deletes a temporary OU in the home domain
-./tests/live/Test-WindowsUpdateCompliance.ps1   # M10 live tests: read only, lark-hv01 and lark-dc01
-```
-See [docs/testing.md](docs/testing.md) for what each covers and the recorded results.
+The inactive-account report filters on the domain controller instead of pulling every user, and won't accept a threshold under 15 days, because `LastLogonDate` can lag 9 to 14 days behind the real sign-in. If it can't reach the domain it stops with an error instead of writing an empty report that looks clean.
 
-### Security
-- No passwords in code, logs or output. New-hire passwords come from the operating system's cryptographic random
-  number generator and only exist as a SecureString.
-- Access comes from `config/newhire-roles.psd1`, which changes only through a reviewed pull request.
-- Reports and logs can contain names and machine details: `*.csv`, `*.log`, `output/` and snapshot files are
-  gitignored. Published evidence masks GUIDs and e-mail addresses.
-- Credentials are passed with `-Credential` (from `Get-Credential`) and never stored.
+## Server health snapshot
+The old snapshot script used `Get-Service -ComputerName`, which doesn't exist in PowerShell 7. It now makes one WinRM call per server and returns uptime, disks, memory, automatic services that aren't running (marking the trigger-start ones that are stopped on purpose) and recent System log errors as JSON. If one section fails, the rest still come back; a server it can't reach is reported with the reason instead of being skipped.
 
-### Limitations
-- Tested against one home domain with one domain controller; replication between DCs was not exercised.
-- No live test of a genuinely inactive account (the home domain is under 90 days old) or of `-SyncServer` (no Entra
-  Connect server). Both are covered by mocked tests only.
-- The root cause of m9-01 is observed, not explained: why `New-ADUser` keeps the flag for enabled accounts but not
-  disabled ones is undetermined. The script verifies the result instead of relying on it.
-- The Windows Update report was tested on two Windows Server 2025 servers without WSUS; not on a WSUS-managed client
-  or Windows 11. Why `lark-hv01` has a pending reboot after its last boot is not yet known.
-- The other six scripts have not been hardened, tested or analyzed.
+## Windows Update compliance
+The old report only looked at the newest hotfix date, called every error "Unreachable" and promised a pending-update count it never collected. Before rewriting it I ran two read-only probes against both servers to see what each data source actually returns over WinRM ([m10-00](docs/evidence/m10-00-probes.txt)). That changed the design before I wrote any code:
+- The only pending update on both servers was a Microsoft Defender definition, which ships several times a day. Counting it would make every server permanently non-compliant, so definition updates are listed but not counted.
+- The usual reboot check through the Windows Update API returns access denied over WinRM, even as an administrator. Microsoft's list of what remote callers can use explains it; the report reads the registry instead ([m10-01](docs/incidents/m10-01-systeminfo-access-denied.md)).
 
-### Skills demonstrated
-Active Directory administration from PowerShell, least-privilege onboarding design, secure secret handling,
-`ShouldProcess`/`-WhatIf`, rollback design, PowerShell remoting, Pester mocking, PSScriptAnalyzer, GitHub Actions,
-live testing with teardown, evidence-based incident analysis, the Windows Update Agent API, and measuring data
-sources before designing a check.
+The report checks five things (pending updates, OS patch age, scan age, pending reboot and failed installs that never succeeded later) and gives the reason for every finding. A server is Compliant, NonCompliant, Incomplete (a fact couldn't be read, so it won't call it compliant), Unreachable or Error.
 
-## Background
+It caught real things over one patch cycle:
+- **12-08:** lark-hv01 NonCompliant, reboot pending. I rebooted it and it came back Compliant ([live run](docs/evidence/m10-01-live-run1.txt), [after the reboot](docs/evidence/m10-02-after-reboot.txt)).
+- **12-09, the morning after Patch Tuesday:** both servers NonCompliant with the December security update (KB5134635) and .NET update (KB5137282) pending ([m10-03](docs/evidence/m10-03-patch-tuesday.txt)).
+- **12-09, after I installed them and rebooted:** both servers Compliant on the new build, 26100.34029 ([after the updates](docs/evidence/m10-04-after-updates.txt)).
 
-These scripts reflect the kind of automation work I do day to day as an IT
-Infrastructure/Service Delivery Analyst supporting enterprise environments,
-reducing manual administrative work, improving visibility into asset lifecycle
-and compliance posture, and supporting audit, security, and onboarding processes.
+Details: [docs/WindowsUpdate-ComplianceReport.README.md](docs/WindowsUpdate-ComplianceReport.README.md).
 
-## Requirements
+## Testing
+Every pull request runs `scripts/Invoke-ToolkitChecks.ps1` in GitHub Actions: PSScriptAnalyzer and 64 Pester tests with every AD, WinRM and Windows Update call mocked, so it needs no domain. The same script runs on my PC. The live tests in `tests/live/` run by hand against the home domain: the AD tests create a temporary OU and delete it afterwards, and the Windows Update tests only read. Results and what isn't covered: [docs/testing.md](docs/testing.md).
 
-- PowerShell 7.2+ for the four hardened scripts; PowerShell 5.1+ for the others
-- ActiveDirectory module (RSAT) for AD scripts
-- Pester 5.5+ and PSScriptAnalyzer 1.22+ to run the checks
-- SharePoint Online Management Shell module
-- Microsoft.Graph modules (Users, DeviceManagement) for Graph-based scripts
-- VMware PowerCLI for the VM health check script
-- Microsoft Excel with Power Query for the asset lifecycle workbook
+Mocks prove the logic; they don't prove what Windows does. Both incidents above passed every mocked test.
 
-## Usage
+## Security
+- No passwords in code, logs or output. Credentials come from `Get-Credential` and aren't stored.
+- Who gets which groups is in a reviewed file, not copied from another person.
+- Reports and logs can contain names and machine details, so `*.csv`, `*.log` and `output/` are gitignored. Published evidence has GUIDs and e-mail addresses masked.
 
-Each script includes parameter documentation via comment-based help. Run
-`Get-Help .\ScriptName.ps1 -Full` for details before running against a live
-environment. All scripts are written generically and should be reviewed and
-adjusted for your specific environment before use.
+## Repository layout
+| Path | Contents |
+|---|---|
+| `*.ps1`, `*.pq` | The scripts |
+| `config/` | `newhire-roles.psd1`: role to department, title and groups |
+| `modules/ToolkitCommon/` | Shared logging, module check and password generator |
+| `scripts/` | `Invoke-ToolkitChecks.ps1`: the same checks locally and in GitHub |
+| `tests/` | Mocked Pester tests; `live/` has the tests that run against the home domain |
+| `docs/` | A page per script, [testing](docs/testing.md), [interview guide](docs/interview-guide.md), `incidents/`, `evidence/` (unedited output from live runs) |
+| `.github/workflows/` | "Lint and test" on every pull request |
 
-## Disclaimer
+## Limitations
+- One domain controller and two servers, no WSUS, no Windows 11 clients. Replication between domain controllers isn't tested.
+- No live test yet of a genuinely inactive account (the domain is too new) or of the new-hire script's `-SyncServer` option. Both are mocked only. `-SyncServer` can be tested now: lark-sync01 runs Entra Connect Sync.
+- Why `New-ADUser` skips the password flag on disabled accounts, and what set lark-hv01's reboot flag on 12-01, are both still unexplained.
 
-These are sanitized, generalized examples adapted from production automation
-work. No organization-specific data, credentials, or identifiers are included.
+The domain and servers are my home setup; all names and data in this repository are synthetic or sanitized.

@@ -96,7 +96,7 @@ Again **hands-on project work against my home servers**, not production experien
    three things that changed the design:
    - the only pending update on both servers was a Microsoft Defender definition, released several times a day;
    - the Windows Update reboot check is denied over WinRM even for an administrator (incident m10-01);
-   - my Hyper-V host really has a pending reboot.
+   - my Hyper-V host really had a pending reboot.
 3. **What I built.**
    - The server only collects facts; my PC applies five rules and gives a reason for each finding.
    - Five statuses. `Incomplete` means a fact is missing, so the report never calls a server compliant because a
@@ -149,6 +149,15 @@ installation anyway. Separating "detect" from "change" is deliberate.
 - Add the security update release date, so patch age is measured against the latest release instead of a fixed
   35 days.
 
+**Did it catch anything real?**
+Two things, both with evidence:
+- **Detect, fix, verify.** It flagged my Hyper-V host for a pending reboot. I rebooted it, reran the report, and it
+  came back Compliant with 0 pending file renames (m10-02).
+- **New updates.** The morning after Patch Tuesday, before I installed anything, it flagged both servers with the
+  December security update and the .NET update pending. The daily Defender definition was still listed but not
+  counted (m10-03). After I installed them and rebooted, both came back Compliant on the new build (m10-04).
+
 **What is still unexplained?**
-Why `lark-hv01` shows a pending reboot after its last boot. The report flags it correctly; the cause is open, and the
-next step is a planned reboot of the host followed by a rerun.
+What set the host's reboot flag after its last boot. The reboot cleared it before I captured the cause. Next time I
+would record the staged servicing packages and the servicing log (CBS.log) before rebooting. I'd rather say "not
+determined" than guess.

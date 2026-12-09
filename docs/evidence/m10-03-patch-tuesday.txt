@@ -1,0 +1,46 @@
+# M10 evidence: 12-09-2026, the morning after Patch Tuesday, before any December update (2026-12 in the titles) was installed.
+# Same script as m10-02 (scratch/m10-verify.ps1; its first line keeps the title it was written with). Read only.
+# Unedited output; the script masks GUIDs and e-mail addresses.
+# Result: both servers NonCompliant, with the December security update (KB5134635, build 26100.34029) and the .NET
+# Framework security update (KB5137282) pending; lark-hv01 also the Malicious Software Removal Tool (KB890830). The Defender
+# definition update is listed and not counted, as designed. The cached result already matched the online scan.
+# Observation, not explained: Get-HotFix on lark-dc01 listed 4 hotfixes in m10-02 and 3 here, with no install in between.
+
+=== M10 verify after the lark-hv01 reboot, 12-09-2026 09:22:08 AM EST ===
+toolkit 6f23d5c, PowerShell 7.6.11
+
+Credential prompt: enter LARKSPUR\jeff.admin and the password from your password manager.
+
+--- Direct read: last boot and newest OS update ---
+  LARK-DC01: last boot 12-08-2026 10:09 AM (server time), build 26100.33822, newest OS update KB5131079, KB5131080, KB5127690 on 12-01-2026, 3 hotfixes
+  LARK-HV01: last boot 12-08-2026 10:08 AM (server time), build 26100.33822, newest OS update KB5131079, KB5131080, KB5127690 on 11-29-2026, 4 hotfixes
+
+--- WindowsUpdate-ComplianceReport.ps1, cached scan results ---
+  took 7.7 s
+  LARK-HV01: NonCompliant - 3 required update(s) pending: KB890830, KB5137282, KB5134635
+    last OS update 2026-11-29 (10 days); reboot pending False; pending file renames 4; required 3, definition 1, optional 0; unresolved failures 0; errors 0
+      pending [EU Browser Choice Update-For Europe Only, Update Rollups, Windows Server 2019, Windows Server, version 1903 and later]: Windows Malicious Software Removal Tool x64 - v5.148 (KB890830)
+      pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.8.0) - Current Channel (Broad)
+      pending [Security Updates]: 2026-12 .NET Framework Security Update (KB5137282)
+      pending [Security Updates]: 2026-12 Security Update (KB5134635) (26100.34029)
+  LARK-DC01: NonCompliant - 2 required update(s) pending: KB5137282, KB5134635
+    last OS update 2026-12-01 (8 days); reboot pending False; pending file renames 0; required 2, definition 1, optional 0; unresolved failures 0; errors 0
+      pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.16.0) - Current Channel (Broad)
+      pending [Security Updates]: 2026-12 .NET Framework Security Update (KB5137282)
+      pending [Security Updates]: 2026-12 Security Update (KB5134635) (26100.34029)
+
+--- WindowsUpdate-ComplianceReport.ps1, -OnlineScan ---
+  took 29.6 s
+  LARK-HV01: NonCompliant - 3 required update(s) pending: KB890830, KB5137282, KB5134635
+    last OS update 2026-11-29 (10 days); reboot pending False; pending file renames 4; required 3, definition 1, optional 0; unresolved failures 0; errors 0
+      pending [EU Browser Choice Update-For Europe Only, Update Rollups, Windows Server 2019, Windows Server, version 1903 and later]: Windows Malicious Software Removal Tool x64 - v5.148 (KB890830)
+      pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.17.0) - Current Channel (Broad)
+      pending [Security Updates]: 2026-12 .NET Framework Security Update (KB5137282)
+      pending [Security Updates]: 2026-12 Security Update (KB5134635) (26100.34029)
+  LARK-DC01: NonCompliant - 2 required update(s) pending: KB5137282, KB5134635
+    last OS update 2026-12-01 (8 days); reboot pending False; pending file renames 0; required 2, definition 1, optional 0; unresolved failures 0; errors 0
+      pending [Definition Updates, Microsoft Defender Antivirus]: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.465.17.0) - Current Channel (Broad)
+      pending [Security Updates]: 2026-12 .NET Framework Security Update (KB5137282)
+      pending [Security Updates]: 2026-12 Security Update (KB5134635) (26100.34029)
+
+DONE m10-verify

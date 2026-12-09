@@ -79,7 +79,7 @@ The committed file matches the temporary M9 test OU. For another domain, copy it
   - a duplicate and a missing group were stopped by the pre-flight;
   - a failing group add rolled the account back.
 - First live run found incident [m9-01](incidents/m9-01-must-change-password-not-set.md).
-- Not tested live: `-SyncServer` (there is no Entra Connect server in the home environment); covered by mocked tests only.
+- Not tested live yet: `-SyncServer`; covered by mocked tests only. lark-sync01 runs Entra Connect Sync, so it can be.
 
 ## Requirements
 PowerShell 7.2 or later; ActiveDirectory module (RSAT); rights to create users in the OU and change the groups'

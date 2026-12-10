@@ -1,0 +1,180 @@
+=== M12 Microsoft 365 scripts rebuild (mocked: synthetic data, no tenant), 12-10-2026 04:38:12 PM EST ===
+PowerShell 7.6.11 on Microsoft Windows NT 10.0.26300.0; repo b3a604a on main with the rebuild in the working tree
+
+--- 1. Repository checks (scripts\Invoke-ToolkitChecks.ps1) ---
+  PSScriptAnalyzer 1.25.0
+  no errors or warnings in 10 file(s)
+  Pester 5.7.1
+  Describing Intune-DeviceComplianceReport
+  Describing M365-LicenseUsageReport
+  Describing SharePoint-BulkPermissionAudit
+  Describing ConvertTo-ToolkitUtcDate (M12)
+  Describing Connect-ToolkitGraph (M12)
+  Tests Passed: 110, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  ALL CHECKS PASSED
+  exit code 0
+
+--- 2a. M365 licenses: 7 synthetic users, 60-day threshold ---
+  amy active 3 days ago; ben last signed in 95 days ago; cara disabled; dan created 300 days ago, never signed in;
+  eve created 5 days ago, never signed in; fay no successful sign-in on record, last interactive attempt 120 days ago,
+  last non-interactive sign-in 2 days ago (mail on a phone); gus holds no license
+  original: exit 0
+    | 3 licensed accounts flagged as inactive/disabled out of 6 total.
+    file m365.csv: 6 row(s)
+      "DisplayName","UPN","AccountEnabled","LicenseCount","LastSignIn","FlaggedInactive"
+      "amy","amy@example.test","True","1","12/7/2026 8:38:34 PM","False"
+      "ben","ben@example.test","True","2","9/6/2026 8:38:34 PM","True"
+      "cara","cara@example.test","False","1","5/24/2026 8:38:34 PM","True"
+      "dan","dan@example.test","True","1",,"False"
+      "eve","eve@example.test","True","1",,"False"
+      "fay","fay@example.test","True","1","8/12/2026 8:38:34 PM","True"
+  rebuilt : exit 0
+    | [Info] Start (existing session reused): InactiveDays=60 cutoff=2026-10-11 UTC SignInActivity=True
+    | [Info] Read 7 user(s), 6 licensed: Active=2 Disabled=1 Inactive=1 NeverSignedIn=1 New=1; 3 flagged
+    | [Info] SKU AAD_PREMIUM: purchased 5, assigned 1, unassigned 4, on flagged accounts 1
+    | [Info] SKU ENTERPRISEPACK: purchased 10, assigned 6, unassigned 4, on flagged accounts 3
+    | [Info] User report saved to <temp>\m365.csv
+    | [Info] SKU summary saved to <temp>\m365-summary.csv
+    | Status        DisplayName Licenses                   LastSignInSource DaysSinceSignIn
+    | ------        ----------- --------                   ---------------- ---------------
+    | Active        amy         ENTERPRISEPACK             LastSuccessful                 3
+    | Inactive      ben         AAD_PREMIUM;ENTERPRISEPACK LastSuccessful                95
+    | Disabled      cara        ENTERPRISEPACK             LastSuccessful               200
+    | NeverSignedIn dan         ENTERPRISEPACK
+    | New           eve         ENTERPRISEPACK
+    | Active        fay         ENTERPRISEPACK             LastAttempt                    2
+    file m365.csv: 6 row(s)
+      "Status","Flagged","DisplayName","UserPrincipalName","UserType","AccountEnabled","Licenses","LastSignInUtc","LastSignInSource","DaysSinceSignIn","CreatedUtc"
+      "Active","False","amy","amy@example.test","Member","True","ENTERPRISEPACK","12/7/2026 8:38:35 PM","LastSuccessful","3","6/23/2024 8:38:35 PM"
+      "Inactive","True","ben","ben@example.test","Member","True","AAD_PREMIUM;ENTERPRISEPACK","9/6/2026 8:38:35 PM","LastSuccessful","95","6/23/2024 8:38:35 PM"
+      "Disabled","True","cara","cara@example.test","Member","False","ENTERPRISEPACK","5/24/2026 8:38:35 PM","LastSuccessful","200","6/23/2024 8:38:35 PM"
+      "NeverSignedIn","True","dan","dan@example.test","Member","True","ENTERPRISEPACK",,,,"2/13/2026 8:38:35 PM"
+      "New","False","eve","eve@example.test","Member","True","ENTERPRISEPACK",,,,"12/5/2026 8:38:35 PM"
+      "Active","False","fay","fay@example.test","Member","True","ENTERPRISEPACK","12/8/2026 8:38:35 PM","LastAttempt","2","6/23/2024 8:38:35 PM"
+    file m365-summary.csv: 2 row(s)
+      "Sku","Purchased","Assigned","Unassigned","OnFlaggedAccounts","CapabilityStatus"
+      "AAD_PREMIUM","5","1","4","1","Enabled"
+      "ENTERPRISEPACK","10","6","4","3","Enabled"
+
+--- 2b. Intune: 7 synthetic devices, 30-day stale threshold ---
+  pc-01 compliant; pc-02 noncompliant; pc-03 inGracePeriod; pc-04 compliant but last sync 60 days ago;
+  pc-05 compliant but never synced; pc-06 conflict; pc-07 unknown (enrolled today)
+  original: exit 0
+    | Retrieving managed devices from Intune...
+    | Report exported to <temp>\intune.csv
+    | 7 total devices | 4 non-compliant
+    | Non-compliant devices:
+    | DeviceName UserPrincipalName  ComplianceState
+    | ---------- -----------------  ---------------
+    | pc-02      pc-02@example.test noncompliant
+    | pc-03      pc-03@example.test inGracePeriod
+    | pc-06      pc-06@example.test conflict
+    | pc-07      pc-07@example.test unknown
+    file intune.csv: 7 row(s)
+      "DeviceName","UserPrincipalName","ComplianceState","OperatingSystem","OsVersion","LastSyncDateTime"
+      "pc-01","pc-01@example.test","compliant","Windows","10.0.26100","12/9/2026 8:38:36 PM"
+      "pc-02","pc-02@example.test","noncompliant","Windows","10.0.26100","12/9/2026 8:38:36 PM"
+      "pc-03","pc-03@example.test","inGracePeriod","Windows","10.0.26100","12/9/2026 8:38:36 PM"
+      "pc-04","pc-04@example.test","compliant","Windows","10.0.26100","10/11/2026 8:38:36 PM"
+      "pc-05","pc-05@example.test","compliant","Windows","10.0.26100","1/1/0001 12:00:00 AM"
+      "pc-06","pc-06@example.test","conflict","Windows","10.0.26100","12/8/2026 8:38:36 PM"
+      "pc-07","pc-07@example.test","unknown","Windows","10.0.26100","12/10/2026 8:38:36 PM"
+  rebuilt : exit 0
+    | [Info] Start (existing session reused): StaleDays=30 cutoff=2026-11-10 UTC
+    | [Info] Read 7 device(s): Compliant=3 InGracePeriod=1 NeedsReview=1 NonCompliant=1 Unknown=1; 2 stale; 4 need attention
+    | [Info] Report saved to <temp>\intune.csv
+    | Status       Stale DeviceName ComplianceState DaysSinceSync
+    | ------       ----- ---------- --------------- -------------
+    | NonCompliant False pc-02      noncompliant                1
+    | Compliant     True pc-04      compliant                  60
+    | Compliant     True pc-05      compliant
+    | NeedsReview  False pc-06      conflict                    2
+    file intune.csv: 7 row(s)
+      "Status","Stale","NeedsAttention","DeviceName","UserPrincipalName","ComplianceState","OperatingSystem","OsVersion","LastSyncUtc","DaysSinceSync","ManagementAgent"
+      "Compliant","True","True","pc-04","pc-04@example.test","compliant","Windows","10.0.26100","10/11/2026 8:38:36 PM","60","mdm"
+      "Compliant","True","True","pc-05","pc-05@example.test","compliant","Windows","10.0.26100",,,"mdm"
+      "NeedsReview","False","True","pc-06","pc-06@example.test","conflict","Windows","10.0.26100","12/8/2026 8:38:36 PM","2","mdm"
+      "NonCompliant","False","True","pc-02","pc-02@example.test","noncompliant","Windows","10.0.26100","12/9/2026 8:38:36 PM","1","mdm"
+      "Compliant","False","False","pc-01","pc-01@example.test","compliant","Windows","10.0.26100","12/9/2026 8:38:36 PM","1","mdm"
+      "InGracePeriod","False","False","pc-03","pc-03@example.test","inGracePeriod","Windows","10.0.26100","12/9/2026 8:38:36 PM","1","mdm"
+      "Unknown","False","False","pc-07","pc-07@example.test","unknown","Windows","10.0.26100","12/10/2026 8:38:36 PM","0","mdm"
+
+--- 2c. SharePoint: HR site (admin, Owners with Ann, Members with a guest and Everyone except external users, Bob in no group) and a Finance site that fails ---
+  original: exit 0
+    | Auditing https://contoso.sharepoint.com/sites/HR...
+    | Auditing https://contoso.sharepoint.com/sites/Finance...
+    | Failed to audit https://contoso.sharepoint.com/sites/Finance : No connection available. Use Connect-SPOService before running this CmdLet.
+    | Audit complete. 5 permission entries exported to <temp>\spo.csv
+    file spo.csv: 5 row(s)
+      "SiteUrl","DisplayName","LoginName","IsGroup","IsExternal"
+      "https://contoso.sharepoint.com/sites/HR","Site Admin","i:0#.f|membership|admin@contoso.com","False","False"
+      "https://contoso.sharepoint.com/sites/HR","Ann","i:0#.f|membership|ann@contoso.com","False","False"
+      "https://contoso.sharepoint.com/sites/HR","Guest Gary","i:0#.f|membership|gary_fabrikam.com#ext#@contoso.onmicrosoft.com","False","True"
+      "https://contoso.sharepoint.com/sites/HR","Everyone except external users","c:0-.f|rolemanager|spo-grid-all-users/tenant","True","False"
+      "https://contoso.sharepoint.com/sites/HR","Bob","i:0#.f|membership|bob@contoso.com","False","False"
+  rebuilt : exit 0
+    | [Info] Start: 2 site(s), using the existing Connect-SPOService session
+    | [Info] Audited https://contoso.sharepoint.com/sites/HR: 3 group(s), 5 row(s), 1 broad, 1 external, 2 high privilege
+    | [Error] Skipped https://contoso.sharepoint.com/sites/Finance : No connection available. Use Connect-SPOService before running this CmdLet.
+    | 1 of 2 site(s) failed and are not in the report: https://contoso.sharepoint.com/sites/Finance
+    | [Info] Report saved to <temp>\spo.csv (5 row(s))
+    | Kind                   DisplayName                    Via                 Access                        Broad External HighPrivilege
+    | ----                   -----------                    ---                 ------                        ----- -------- -------------
+    | User                   Site Admin                     SiteCollectionAdmin Site collection administrator False    False          True
+    | User                   Ann                            Group: HR Owners    Full Control                  False    False          True
+    | External               Guest Gary                     Group: HR Members   Edit                          False     True         False
+    | EveryoneExceptExternal Everyone except external users Group: HR Members   Edit                           True    False         False
+    file spo.csv: 5 row(s)
+      "SiteUrl","Principal","DisplayName","Kind","Via","Access","Broad","External","HighPrivilege"
+      "https://contoso.sharepoint.com/sites/HR","i:0#.f|membership|admin@contoso.com","Site Admin","User","SiteCollectionAdmin","Site collection administrator","False","False","True"
+      "https://contoso.sharepoint.com/sites/HR","i:0#.f|membership|ann@contoso.com","Ann","User","Group: HR Owners","Full Control","False","False","True"
+      "https://contoso.sharepoint.com/sites/HR","i:0#.f|membership|gary_fabrikam.com#ext#@contoso.onmicrosoft.com","Guest Gary","External","Group: HR Members","Edit","False","True","False"
+      "https://contoso.sharepoint.com/sites/HR","c:0-.f|rolemanager|spo-grid-all-users/tenant","Everyone except external users","EveryoneExceptExternal","Group: HR Members","Edit","True","False","False"
+      "https://contoso.sharepoint.com/sites/HR","i:0#.f|membership|bob@contoso.com","Bob","User","NotInAnyGroup","(check Advanced permissions)","False","False","False"
+
+--- 3. Failures: Graph refuses the request, SharePoint has no connection ---
+  M365 original: exit 1
+    | Exception: <temp>\stand-ins.ps1:22
+    | Line |
+    |   22 |  . :TK_FAIL) { throw 'Neither tenant is B2C or tenant does not have prem .
+    |      |                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      | Neither tenant is B2C or tenant does not have premium license
+    file m365.csv: not written
+  M365 rebuilt : exit 1
+    | Exception: C:\Development\it-infrastructure-toolkit\M365-LicenseUsageReport.ps1:97
+    | Line |
+    |   97 |      throw "Reading users failed, no report written: $($_.Exception.Me .
+    |      |      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      | Reading users failed, no report written: Neither tenant is B2C or tenant does not have premium license If the
+    |      | error is about a premium license, the tenant has no Entra ID P1: rerun with -NoSignInActivity.
+    file m365.csv: not written
+    file m365-summary.csv: not written
+  Intune original: exit 1
+    | Exception: <temp>\stand-ins.ps1:33
+    | Line |
+    |   33 |  . $env:TK_FAIL) { throw 'Forbidden: the tenant has no Intune license' }
+    |      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      | Forbidden: the tenant has no Intune license
+    file intune.csv: not written
+  Intune rebuilt : exit 1
+    | Exception: C:\Development\it-infrastructure-toolkit\Intune-DeviceComplianceReport.ps1:69
+    | Line |
+    |   69 |      throw "Reading managed devices failed, no report written: $($_.Ex .
+    |      |      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      | Reading managed devices failed, no report written: Forbidden: the tenant has no Intune license
+    file intune.csv: not written
+  SharePoint original: exit 0
+    | Auditing https://contoso.sharepoint.com/sites/HR...
+    | Failed to audit https://contoso.sharepoint.com/sites/HR : No connection available. Use Connect-SPOService before running this CmdLet.
+    | Audit complete. 0 permission entries exported to <temp>\spo.csv
+    file spo.csv: 0 row(s)
+  SharePoint rebuilt : exit 1
+    | Exception: C:\Development\it-infrastructure-toolkit\SharePoint-BulkPermissionAudit.ps1:149
+    | Line |
+    |  149 |      throw "No site could be audited ($($failed.Count) failed), no rep .
+    |      |      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    |      | No site could be audited (1 failed), no report written. If every error says there is no connection, run
+    |      | Connect-SPOService or pass -AdminUrl.
+    file spo.csv: not written
+
+DONE tk-m12

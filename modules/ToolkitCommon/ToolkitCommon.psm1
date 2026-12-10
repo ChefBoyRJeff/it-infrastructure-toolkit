@@ -1,4 +1,5 @@
 # Shared helpers for the hardened toolkit scripts (M9): a JSON-lines log, a module check and a random password.
+# M12 added a UTC date converter and a Microsoft Graph sign-in helper for the Graph scripts.
 # Kept small on purpose: each script still reads top to bottom on its own; this module only removes repetition.
 Set-StrictMode -Version Latest
 
@@ -103,4 +104,54 @@ function New-ToolkitPassword {
     $secure
 }
 
-Export-ModuleMember -Function Write-ToolkitLog, Get-ToolkitLogPath, Assert-ToolkitModule, New-ToolkitPassword
+function ConvertTo-ToolkitUtcDate {
+    <#
+    .SYNOPSIS
+    Returns a date as a UTC DateTime, or $null when there is no date.
+    .DESCRIPTION
+    Microsoft Graph sends timestamps in UTC, but depending on the module version and on whether the value came
+    through a cmdlet, a REST call or implicit remoting, it can arrive as a DateTimeOffset, a DateTime or an ISO 8601
+    string. A DateTime with no time zone (Kind Unspecified) is treated as UTC, because that is what Graph sends.
+    Intune reports a device that never synced as 0001-01-01, which is returned as $null too.
+    #>
+    [CmdletBinding()]
+    [OutputType([datetime])]
+    param([AllowNull()][object]$Value)
+    if ($null -eq $Value -or ($Value -is [string] -and -not $Value.Trim())) { return $null }
+    $utc = switch ($Value) {
+        { $_ -is [datetimeoffset] } { $_.UtcDateTime; break }
+        { $_ -is [datetime] } {
+            if ($_.Kind -eq [DateTimeKind]::Local) { $_.ToUniversalTime() } else { [datetime]::SpecifyKind($_, [DateTimeKind]::Utc) }
+            break
+        }
+        default {
+            [datetimeoffset]::Parse([string]$_, [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal).UtcDateTime
+        }
+    }
+    if ($utc.Year -le 1) { return $null }
+    $utc
+}
+
+function Connect-ToolkitGraph {
+    <#
+    .SYNOPSIS
+    Reuses the current Microsoft Graph session when it already has the scopes a script needs; otherwise signs in.
+    .DESCRIPTION
+    An app-only session (certificate or managed identity) has no delegated scopes to compare, so it is reused as is
+    and Graph itself refuses any call the app has no permission for.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Scopes)
+    $ctx = Get-MgContext
+    if ($ctx) {
+        if ("$($ctx.AuthType)" -eq 'AppOnly') { return 'app-only session reused' }
+        $have = @($ctx.Scopes)
+        $missing = @($Scopes | Where-Object { $have -notcontains $_ })
+        if (-not $missing.Count) { return 'existing session reused' }
+    }
+    Connect-MgGraph -Scopes $Scopes -NoWelcome
+    'signed in'
+}
+
+Export-ModuleMember -Function Write-ToolkitLog, Get-ToolkitLogPath, Assert-ToolkitModule, New-ToolkitPassword, ConvertTo-ToolkitUtcDate, Connect-ToolkitGraph

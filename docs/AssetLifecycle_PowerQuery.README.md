@@ -2,7 +2,7 @@
 
 A Power Query (M) script for Excel that reads an asset inventory CSV and adds each asset's age, a lifecycle stage and a warranty status. I built it as a lightweight alternative to an asset management platform, using Excel, which most offices already have. Its output is the input for [AssetForecast-Export.ps1](AssetForecast-Export.README.md).
 
-Status: the original version, not tested.
+Status: the original version, kept as a reference. Not rebuilt or tested: the PC I test on doesn't have Excel desktop.
 
 ## Usage
 1. In Excel, go to Data > Get Data > Launch Power Query Editor.

@@ -2,9 +2,9 @@
 
 [![checks](https://github.com/ChefBoyRJeff/it-infrastructure-toolkit/actions/workflows/checks.yml/badge.svg)](https://github.com/ChefBoyRJeff/it-infrastructure-toolkit/actions/workflows/checks.yml)
 
-PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding new hires in Active Directory, finding inactive accounts, checking Windows Update compliance and pulling a quick health snapshot from a server. They started as generalized versions of scripts I used at work. Five of them are now rebuilt and tested with mocked Pester tests on every pull request. The four that touch Active Directory or servers are also tested live against my home domain (`ad.larkspur.home.arpa`) and its two Windows Server 2025 servers.
+PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding new hires in Active Directory, finding inactive accounts, checking Windows Update compliance and pulling a quick health snapshot from a server. They started as generalized versions of scripts I used at work. Eight of them are now rebuilt and tested with mocked Pester tests on every pull request. The four that touch Active Directory or servers are also tested live against my home domain (`ad.larkspur.home.arpa`) and its two Windows Server 2025 servers. The three Microsoft 365 scripts are tested with mocks only, because my tenant has no Microsoft 365 licenses.
 
-> **Status:** 5 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 78 mocked tests pass in GitHub Actions; 30 live checks passed against the home domain and servers. The other 5 scripts are the originals and are not tested. See [Scripts](#scripts).
+> **Status:** 8 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 110 mocked tests run in GitHub Actions; 30 live checks passed against the home domain and servers. The Microsoft 365, Intune and SharePoint scripts are mocked only. The VMware and Power Query scripts are originals I keep for reference and haven't tested. See [Scripts](#scripts).
 
 ## Scripts
 | Script | What it does | State |
@@ -14,9 +14,12 @@ PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding
 | `Get-EndpointDiagnosticSnapshot.ps1` | Collects uptime, disks, memory, stopped services and recent errors from servers | Rebuilt, 7 mocked + 3 live tests |
 | `WindowsUpdate-ComplianceReport.ps1` | Says whether each server is patched, and why not | Rebuilt, 24 mocked + 13 live tests |
 | `AssetForecast-Export.ps1` | Counts assets due for refresh per year, including the overdue backlog | Rebuilt, 14 mocked tests, compared with the original on Windows |
-| `M365-LicenseUsageReport.ps1`, `Intune-DeviceComplianceReport.ps1`, `SharePoint-BulkPermissionAudit.ps1`, `VMware-VMHealthCheck.ps1`, `AssetLifecycle_PowerQuery.pq` | Licensing, device compliance, SharePoint permissions, VMware snapshots and asset lifecycle in Excel | Original, not tested; each page lists the problems I found reading the code |
+| `M365-LicenseUsageReport.ps1` | Finds licenses on disabled, inactive and never-used accounts, and unassigned licenses per SKU | Rebuilt, 10 mocked tests, compared with the original on Windows |
+| `Intune-DeviceComplianceReport.ps1` | Reports Intune compliance by state and flags devices that stopped checking in | Rebuilt, 7 mocked tests, compared with the original on Windows |
+| `SharePoint-BulkPermissionAudit.ps1` | Lists who has access to SharePoint sites at what level, and flags org-wide, guest and Full Control access | Rebuilt, 9 mocked tests, compared with the original on Windows |
+| `VMware-VMHealthCheck.ps1`, `AssetLifecycle_PowerQuery.pq` | VMware snapshot ages, and asset lifecycle in Excel | Original, kept for reference in an environment that has vCenter or Excel; not tested. Each page lists the problems I found reading the code |
 
-Each script has a page in [`docs/`](docs/) with its parameters, what it needs and, for the originals, what I know is wrong with them. The rebuilt ones need PowerShell 7.2 or later, and the AD ones need RSAT. `Get-Help .\<script>.ps1 -Full` shows the same help.
+Each script has a page in [`docs/`](docs/) with its parameters, what it needs and, for the originals, what I know is wrong with them. The rebuilt ones need PowerShell 7.2 or later, the AD ones need RSAT, and the Microsoft 365 ones need the Microsoft Graph or SharePoint Online module. `Get-Help .\<script>.ps1 -Full` shows the same help.
 
 ## Architecture
 ```mermaid
@@ -60,14 +63,23 @@ Details: [docs/WindowsUpdate-ComplianceReport.README.md](docs/WindowsUpdate-Comp
 ## Asset refresh forecast
 The original forecast counted an asset only in the year it turned five, so anything already past five years, the backlog most worth budgeting for, never showed up. It also wrote a forecast whatever happened: a missing file or column gave all zeros, which reads as "nothing due", and a blank purchase date quietly reused the previous row's date. The rebuild puts the backlog in an `Overdue` row, leaves out retired and disposed assets, reads costs like `$1,200.00`, and stops with an error naming the line when a row can't be read. I ran the original and the rebuild side by side on the same synthetic inventory and on four broken inputs on my PC ([m11-01](docs/evidence/m11-01-asset-forecast.txt)). Details: [docs/AssetForecast-Export.README.md](docs/AssetForecast-Export.README.md).
 
+## Microsoft 365 licenses, Intune and SharePoint
+These three are tested with mocks only. My tenant has no Microsoft 365 licenses, and the free developer sandbox needs a Visual Studio subscription or partner status I don't have, so every Graph and SharePoint call in the tests is a stand-in returning synthetic data. I ran the original and the rebuilt version of each on the same synthetic data on my PC ([m12-01](docs/evidence/m12-01-cloud-scripts.txt)):
+- Licenses: both flagged 3 of 6 licensed users, but not the same 3. The original flagged someone who reads mail on her phone every day (it only looked at interactive sign-ins) and missed an account that had never been used. The rebuild uses the last successful sign-in, flags never-used accounts unless they're new, and adds a per-SKU summary with unassigned licenses. It also asks for the permission Microsoft says sign-in data needs (`AuditLog.Read.All`), which the original didn't.
+- Intune: the original called 4 of 7 devices non-compliant, including one in its grace period and one that had just enrolled, and showed two devices that hadn't checked in for 60 days or ever as compliant. The rebuild keeps each compliance state apart and flags stale devices separately.
+- SharePoint: the original never connected to SharePoint and only listed names. With no connection it still exited normally with "Audit complete. 0 permission entries" and an empty CSV. The rebuild shows each group's permission level and the site admins, flags "Everyone except external users", guests and Full Control, and stops without a report when no site can be read.
+
+What the mocks can't tell me: how the real Graph cmdlets report a refusal, and whether the SharePoint property names match a live tenant. Each page lists what a first real run should be checked against. Details: [licenses](docs/M365-LicenseUsageReport.README.md), [Intune](docs/Intune-DeviceComplianceReport.README.md), [SharePoint](docs/SharePoint-BulkPermissionAudit.README.md).
+
 ## Testing
-Every pull request runs `scripts/Invoke-ToolkitChecks.ps1` in GitHub Actions: PSScriptAnalyzer and 78 Pester tests with every AD, WinRM and Windows Update call mocked, so it needs no domain. The same script runs on my PC. The live tests in `tests/live/` run by hand against the home domain: the AD tests create a temporary OU and delete it afterwards, and the Windows Update tests only read. Results and what isn't covered: [docs/testing.md](docs/testing.md).
+Every pull request runs `scripts/Invoke-ToolkitChecks.ps1` in GitHub Actions: PSScriptAnalyzer and 110 Pester tests with every AD, WinRM, Windows Update, Microsoft Graph and SharePoint call mocked, so it needs no domain and no tenant. The same script runs on my PC. The live tests in `tests/live/` run by hand against the home domain: the AD tests create a temporary OU and delete it afterwards, and the Windows Update tests only read. Results and what isn't covered: [docs/testing.md](docs/testing.md).
 
 Mocks prove the logic; they don't prove what Windows does. Both incidents above passed every mocked test.
 
 ## Security
 - No passwords in code, logs or output. Credentials come from `Get-Credential` and aren't stored.
 - Who gets which groups is in a reviewed file, not copied from another person.
+- The Microsoft 365 scripts only read, and ask Graph for the least privileged read permissions Microsoft lists for each call.
 - Reports and logs can contain names and machine details, so `*.csv`, `*.log` and `output/` are gitignored. Published evidence has GUIDs and e-mail addresses masked.
 
 ## Repository layout
@@ -75,9 +87,9 @@ Mocks prove the logic; they don't prove what Windows does. Both incidents above 
 |---|---|
 | `*.ps1`, `*.pq` | The scripts |
 | `config/` | `newhire-roles.psd1`: role to department, title and groups |
-| `modules/ToolkitCommon/` | Shared logging, module check and password generator |
+| `modules/ToolkitCommon/` | Shared logging, module check, password generator, UTC date handling and Graph sign-in |
 | `scripts/` | `Invoke-ToolkitChecks.ps1`: the same checks locally and in GitHub |
-| `tests/` | Mocked Pester tests; `live/` has the tests that run against the home domain |
+| `tests/` | Mocked Pester tests (`StandIns.ps1` replaces the AD, Graph and SharePoint commands); `live/` has the tests that run against the home domain |
 | `docs/` | A page per script, [testing](docs/testing.md), [interview guide](docs/interview-guide.md), `incidents/`, `evidence/` (unedited output from live runs) |
 | `.github/workflows/` | "Lint and test" on every pull request |
 
@@ -85,5 +97,7 @@ Mocks prove the logic; they don't prove what Windows does. Both incidents above 
 - One domain controller and two servers, no WSUS, no Windows 11 clients. Replication between domain controllers isn't tested.
 - No live test yet of a genuinely inactive account (the domain is too new) or of the new-hire script's `-SyncServer` option. Both are mocked only. `-SyncServer` can be tested now: lark-sync01 runs Entra Connect Sync.
 - Why `New-ADUser` skips the password flag on disabled accounts, and what set lark-hv01's reboot flag on 12-01, are both still unexplained.
+- The Microsoft 365, Intune and SharePoint scripts have never run against a real tenant. The SharePoint audit doesn't list permissions granted straight to a person or sharing on single files.
+- The VMware and Power Query scripts are untested originals with known problems.
 
 The domain and servers are my home setup; all names and data in this repository are synthetic or sanitized.

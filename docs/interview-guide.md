@@ -1,163 +1,103 @@
-# Interview guide: toolkit hardening (M9)
+# Interview guide
 
-Describe this as **hands-on project work in a home lab domain**, not production experience. The original scripts
-were generalized examples; M9 rebuilt three of them and tested them against a real Active Directory domain I run at
-home.
+How I talk about this toolkit in an interview. The scripts started as generalized versions of ones I used at work. I rebuilt four of them and tested them against my home Active Directory domain and its two servers, so I describe that part as hands-on project work in a home domain, not production experience. The proof is in [`evidence/`](evidence/) and the [incident reports](incidents/).
 
-## 3-minute walkthrough
+## The 30-second version
+I took four PowerShell scripts I'd used for everyday admin work and rebuilt them properly: new-hire provisioning, an inactive-account report, a server health snapshot and a Windows Update compliance report. Each one checks everything before it changes anything, fails loudly instead of writing an empty report, and has mocked Pester tests that run on every pull request. Then I tested them live against my home domain. The live tests found two things no mock could: a disabled new account that didn't get "must change password", and a Windows Update call that's denied over remote PowerShell. The patch report then caught a real pending reboot and a real Patch Tuesday.
 
-1. **Problem.** The toolkit's scripts looked finished but had never been tested, and three had real defects:
-   - the onboarding script copied every group the manager belonged to (including any admin access) and used a
-     guessable `TempP@ss####!` password;
-   - the endpoint script called `Get-Service -ComputerName`, which doesn't exist in PowerShell 7;
-   - the inactive-account report could turn a failed query into an empty, "all clear" report.
-2. **What I built.**
-   - The three scripts, each with pre-flight checks, structured output and a JSON-lines log.
-   - A small shared module.
-   - 40 mocked Pester tests and PSScriptAnalyzer, run by one script locally and as a required GitHub check.
-   - A live test suite that creates a temporary OU in my home domain, runs 17 checks and deletes everything.
-3. **What I found.** The first live run failed one check: a new, disabled account didn't get "must change password at
-   next logon", although the script asked for it and every mocked test passed. I wrote down a hypothesis, tested it
-   with a small diagnostic, and the diagnostic proved me partly wrong. Then I fixed the script to verify the setting
-   by reading it back, and reran: 17 of 17.
-4. **Show.** `docs/incidents/m9-01-...md`, then the three evidence files: the failure, the diagnosis and the passing
-   rerun.
+## 3-5 minute walkthrough
+Problem (40 s). The scripts looked finished but had never been tested, and they had real defects. The onboarding script copied every group the manager belonged to, including any admin access, and used a guessable password pattern. The health script called `Get-Service -ComputerName`, which doesn't exist in PowerShell 7. The inactive-account report could turn a failed query into an empty, "all clear" report. And the patch report only looked at the newest hotfix date and called every error "Unreachable".
 
-## Deep dive topics (10 minutes)
+What I built (60 s). Groups for a new hire now come from a role file that only changes through a pull request, and the account is created disabled with a random password nobody sees. Every check runs before anything is created, and a failure halfway rolls back. The reports stop with an error instead of writing an empty file. The patch report collects facts over WinRM and applies five rules on my PC, so every finding has a reason. There are 64 mocked Pester tests and PSScriptAnalyzer behind a required GitHub check.
 
-| Topic | Points |
-|---|---|
-| Role-based access | Access is defined in `config/newhire-roles.psd1` and changed by pull request. Copying a manager's groups spreads privilege; this is the "least privilege" answer. |
-| Pre-flight + rollback | All reads happen before any write, and every problem is reported at once. After the create, any failure deletes the account (rollback), and a failed rollback names the account to delete by hand. |
-| Password handling | `RandomNumberGenerator`, not `Get-Random` (predictable). It is a SecureString only, never logged or returned. The account stays disabled until day one, when the service desk sets a first password with the person present. |
-| LastLogonDate | It is replicated from `lastLogonTimestamp`, which only updates when 9 to 14 days old, so the threshold minimum is 15. For exact times you would query `lastLogon` on every DC. |
-| Fail loudly | A report that can't tell "nothing found" from "query failed" is worse than no report. |
-| WinRM vs RPC | The snapshot needs one port (5985) and one call per machine. The collection code is 5.1-compatible because remote Windows Server endpoints run Windows PowerShell. |
-| Testing | Stand-in functions let mocked tests run on Linux in GitHub. Mocks prove logic, live tests prove platform behavior, and m9-01 is the example. |
+What the live tests found (60 s). The first live AD run failed one of 17 checks: a disabled account created with `-ChangePasswordAtLogon $true` didn't get the flag. I wrote down a hypothesis before testing it, and a small diagnostic proved me partly wrong. Now the script sets the flag in a separate step, reads it back and rolls back if it isn't set. The rerun passed 17 of 17. For the patch report, I probed every data source before writing code, and the usual reboot check came back access denied over WinRM. Microsoft's list of what remote callers may use explained why, so the report reads the registry instead.
 
-## Alternatives considered
+Results (30 s). Over one patch cycle, the report flagged my Hyper-V host for a pending reboot, and after a reboot it came back Compliant. The morning after Patch Tuesday it flagged both servers with the December security update pending, and after I installed it, both came back Compliant on the new build.
 
-| Decision | Alternative | Why not |
+## 10-minute deep dive (pick by audience)
+| Minutes | Topic | Show |
 |---|---|---|
-| Role file in the repo | Copy from a "template user" | Template users drift and get extra groups over time; a file gets reviewed |
-| Disabled + unknown password | Print a temp password, or e-mail it | Anything printed or sent can leak; a Temporary Access Pass would be the cloud-era answer |
-| Verify `pwdLastSet` after create | Trust `-ChangePasswordAtLogon` | m9-01 showed the parameter alone isn't enough for disabled accounts here |
-| JSON output | Text report | Text can't be filtered, compared or ingested |
+| 0-2 | Least privilege for new hires: the role file, disabled by default, no password anyone sees | `config/newhire-roles.psd1`, [NewHire page](NewHire-ProvisioningAutomation.README.md) |
+| 2-3 | Pre-flight checks and rollback | NewHire page, "What it does" |
+| 3-5 | m9-01: hypothesis first, the diagnostic that disproved it, read-back as the fix | [m9-01](incidents/m9-01-must-change-password-not-set.md), [m9-02](evidence/m9-02-diag-pwdlastset.txt) |
+| 5-6 | `LastLogonDate` and why the threshold minimum is 15 days | [AD-InactiveAccountReport page](AD-InactiveAccountReport.README.md) |
+| 6-8 | Measure first: the probes, definition updates, m10-01 | [m10-00](evidence/m10-00-probes.txt), [m10-01](incidents/m10-01-systeminfo-access-denied.md) |
+| 8-9 | Detect, fix, verify over a patch cycle | [m10-02](evidence/m10-02-after-reboot.txt), [m10-03](evidence/m10-03-patch-tuesday.txt), [m10-04](evidence/m10-04-after-updates.txt) |
+| 9-10 | Mocks versus live tests, and what isn't covered | [testing](testing.md) |
 
-## The hardest problem (m9-01) in STAR form
+## Problems worth telling (situation, action, result)
+| Story | What happened | What I did | Result |
+|---|---|---|---|
+| A flag the cmdlet didn't set | Every mocked test passed; live check 3.2 found `pwdLastSet` was a timestamp, not 0 | Wrote the hypothesis and expected values for 4 cases, then reproduced with the plain AD cmdlets | Only disabled accounts created with a password lose the flag; the script now sets it separately and reads it back; 17 of 17 ([m9-01](incidents/m9-01-must-change-password-not-set.md)) |
+| A call that's denied remotely | `Microsoft.Update.SystemInfo` returned `0x80070005` over WinRM as a local admin, while other Windows Update objects worked | Found Microsoft's list of interfaces remote callers may use; switched to the registry keys Windows sets for a pending restart | The reboot rule works on both servers, and a separate direct read agrees ([m10-01](incidents/m10-01-systeminfo-access-denied.md)) |
+| A report that's always red | The only pending update on both servers was a Defender definition, released several times a day | Excluded definition updates by Windows Update's own category, not by title | The report flags real patches; definitions are listed but not counted ([m10-00](evidence/m10-00-probes.txt)) |
+| Detect, fix, verify | The report flagged lark-hv01 for a pending reboot | Rebooted, reran | Compliant, with pending file renames 62 to 0 ([m10-02](evidence/m10-02-after-reboot.txt)) |
+| Patch Tuesday | The morning after, both servers NonCompliant with KB5134635 and KB5137282 pending | Installed them and rebooted | Both Compliant on build 26100.34029 ([m10-03](evidence/m10-03-patch-tuesday.txt), [m10-04](evidence/m10-04-after-updates.txt)) |
 
-- **Situation:** all 40 unit tests passed, and the first live run failed check 3.2: `pwdLastSet` was a timestamp, not 0.
-- **Task:** find out whether it was my script or the platform, without guessing.
-- **Action:**
-  - Wrote the hypothesis and the expected value for 4 cases before running anything.
-  - Reproduced with the plain AD cmdlets (no toolkit code).
-  - The enabled case disproved the hypothesis: only disabled accounts created with a password lose the flag.
-  - Fixed by setting the flag in a separate write and reading it back, rolling back if it isn't 0.
-- **Result:** 17 of 17 on the rerun, with an incident write-up that separates what was confirmed from what wasn't (the
-  internal reason is still unknown). My own change, making accounts disabled by default, was what exposed it.
+## Questions I expect
+**Q: Why not copy the manager's groups? That's how a lot of places do it.**
+Because it spreads privilege. If the manager has admin access or a group left over from an old project, the new hire gets it too. A role file says exactly what each role gets, and it only changes through a reviewed pull request. Template users have the same problem as copying a manager: they drift.
 
-## Likely questions
+**Q: Why did the unit tests miss m9-01?**
+The mock of `New-ADUser` returned what I assumed AD would do. Mocks test my logic against my assumptions; only the live test checked what AD actually does. Both of my incidents passed every mocked test.
 
-**Why did the unit tests miss it?**
-The mock of `New-ADUser` returned what I assumed AD would do. Mocks test my logic against my assumptions; only the
-live test checked AD itself.
+**Q: How do you know the m9-01 fix works and isn't a coincidence?**
+The diagnostic showed `Set-ADUser -ChangePasswordAtLogon $true` gives 0 on a disabled account. The rerun showed 0 through the real script. And the script now refuses to continue unless it reads 0 back, so if the behavior ever changes, it fails safely instead of silently. Why `New-ADUser` behaves that way is still not determined, and the write-up says so.
 
-**How do you know the fix works and isn't a coincidence?**
-The diagnostic (case D) showed `Set-ADUser` gives 0 on a disabled account with a password. The rerun showed 0 through
-the real script. And the script now refuses to continue unless it reads 0 back, so if the behavior changes it fails
-safely instead of silently.
+**Q: Why won't the inactive-account report take a threshold under 15 days?**
+`LastLogonDate` comes from `lastLogonTimestamp`, which domain controllers only update when the stored value is 9 to 14 days old. A shorter threshold could flag someone who signed in last week. For an exact time you'd query `lastLogon` on every domain controller.
 
-**What would you change for production?**
-- Run as a dedicated account with delegated rights on the user OU and the role groups, not a domain admin.
-- Trigger it from the HR system, not by hand.
-- Add a Temporary Access Pass for the first sign-in in Entra ID.
-- Use a test domain with two DCs to cover replication.
-- Send the JSON logs to a central log system.
+**Q: Why not WSUS, Intune or Azure Update Manager?**
+In a real environment I'd use one of those for reporting across many machines. This script is for a quick check of a few servers, or a site without that tooling. For Azure and Arc-enabled servers, Azure Update Manager does assessment and patching.
 
-**Did you write this yourself?**
-I designed and ran it, and made the decisions (role file, disabled by default, fail loudly). I used an AI coding
-assistant to write and review code and tests, and I verified everything by running the checks and the live tests
-myself. The evidence files are unedited output from those runs.
+**Q: Why doesn't the patch report install updates?**
+It's a report. Installing is a change that needs a maintenance window and approval, and Windows Update doesn't allow remote installation anyway. Keeping "detect" separate from "change" is deliberate.
 
-**What's the difference between authentication and authorization here?**
-`-Credential` authenticates me to the DC. What the account may do (create users in an OU, change group membership)
-is authorization, set by delegation on those objects. The new hire's role file controls their authorization.
+**Q: What's the difference between authentication and authorization here?**
+`-Credential` authenticates me to the domain controller. What that account may do, like create users in an OU or change group membership, is authorization, set by delegation on those objects. The role file controls the new hire's authorization.
 
-# Interview guide: Windows Update compliance (M10)
+**Q: Did you write this yourself?**
+I designed and ran it, and made the decisions: the role file, disabled by default, failing loudly, facts remote and rules local. I used an AI coding assistant to write and review code and tests, and I verified everything by running the checks and the live tests myself. The evidence files are unedited output from those runs.
 
-Again **hands-on project work against my home servers**, not production experience.
+## Practice (answer out loud, without notes)
+1. Walk me through what the new-hire script does, in order, and where it can roll back.
+2. The inactive-account report returns no rows. How do you know that's true?
+3. A server shows `Incomplete`. What does that mean, and what do you check?
+4. A server shows `Unreachable`. Give three different causes.
+5. Why does the patch report collect facts remotely but apply the rules locally?
+6. What would you change before running the new-hire script in production?
+7. Six of the ten scripts are still the originals. What's wrong with them, and how do you know?
 
-## 3-minute walkthrough
+### Model answers
+Check your own answers against these. Don't memorize them; an answer recited word for word sounds rehearsed.
 
-1. **Problem.** The old patch report looked at one thing, the newest hotfix date. It called every failure
-   "Unreachable" with no reason, its help promised a pending-update count that didn't exist, and a missing date
-   counted as stale (in PowerShell, `$null` is less than any date).
-2. **Measure first.** Before writing code I ran two read-only probes against both servers over WinRM. They showed
-   three things that changed the design:
-   - the only pending update on both servers was a Microsoft Defender definition, released several times a day;
-   - the Windows Update reboot check is denied over WinRM even for an administrator (incident m10-01);
-   - my Hyper-V host really had a pending reboot.
-3. **What I built.**
-   - The server only collects facts; my PC applies five rules and gives a reason for each finding.
-   - Five statuses. `Incomplete` means a fact is missing, so the report never calls a server compliant because a
-     check couldn't run.
-   - 24 mocked tests (64 in the repository), then 13 live checks against both servers.
-4. **Result.** `lark-dc01` Compliant, `lark-hv01` NonCompliant with "reboot pending (Component Based Servicing)". A
-   separate direct read of the same registry keys and hotfix dates agreed with the report (live check 1.4).
-5. **Show.** `docs/evidence/m10-00-probes.txt` (what the design is based on), the incident, then the live run.
+**1. New-hire order.** First, read-only checks: the manager exists, every group for the role exists, the OU exists, and the name isn't taken. All problems are reported at once, and nothing is created if any check fails. Then it creates the account, disabled, with a random 24-character password that's never shown or logged. Then it sets "must change password" and reads it back, then adds the groups. If anything after the create fails, it deletes the account it just made, and if that delete fails too, the error names the account to remove by hand. `-WhatIf` runs only the checks.
 
-## Deep dive topics (10 minutes)
+**2. No rows.** The report stops with an error when the AD query fails, so an empty result means the query worked and found nothing. The log records how many enabled users it scanned: 16 in my live test. If that number looks wrong, the scope (`-SearchBase`) is the first thing to check.
 
-| Topic | Points |
+**3. `Incomplete`.** A fact the rules need couldn't be read, so the report won't call the server compliant. The reason names which fact. I'd check whether that source works on that server, for example whether a Windows Update scan has ever run there.
+
+**4. `Unreachable`.** The name didn't resolve, access was denied, or WinRM isn't enabled or reachable on port 5985. The report keeps the exact message from the connection error because each one needs a different fix.
+
+**5. Facts remote, rules local.** The remote code only has to run in Windows PowerShell 5.1, which is what the servers have, and it stays small. The rules are plain PowerShell 7 code with a test for each rule and each boundary, and they run without a server. One test sends the facts through the same serializer WinRM uses, because an empty list that came back as nothing would have turned every server `Incomplete`.
+
+**6. New-hire in production.** Run it as a dedicated account with delegated rights on the user OU and the role groups, not a domain admin. Trigger it from the HR system instead of by hand. Add a Temporary Access Pass in Entra ID for the first sign-in. Test it in a domain with two domain controllers, and send the JSON logs to a central log system.
+
+**7. The originals.** Each one's page lists the problems I found by reading the code against Microsoft's documentation. A few examples: the M365 license report asks Graph for the wrong permissions to read sign-in activity, the SharePoint audit never connects to SharePoint, and the Power Query script subtracts a date from a datetime, which M doesn't allow. I say "found by reading", because I haven't run them. The asset forecast and the M365 report are the next two I plan to rebuild.
+
+## Honest limits
+- One domain controller and two servers, no WSUS and no Windows 11 clients.
+- No live test of a genuinely inactive account (the domain is too new) or of the new-hire script's `-SyncServer` option.
+- Why `New-ADUser` skips the password flag on disabled accounts, and what set lark-hv01's reboot flag on 12-01, are still unexplained.
+- Six scripts are untested originals with known problems.
+
+## Skills this maps to
+The toolkit is mostly on-premises Windows administration, so it sits next to AZ-104 rather than inside it.
+
+| Area | Where |
 |---|---|
-| Choosing data sources | `Get-HotFix` lists only Component Based Servicing updates, which is exactly "OS patches", and is a weakness for anything else. WUA history is complete, but its newest entry is almost always a Defender definition, and its categories were empty for the November security update. Each fact comes from the source that answers it. |
-| Definition updates | Identified by WUA's own `Definition Updates` category on the pending update, not by matching titles. Counting them would make every server permanently non-compliant, and a report that is always red gets ignored. |
-| Remote WUA | Microsoft documents which WUA interfaces remote callers can use. Search, history and the Automatic Updates results are on the list; `ISystemInformation` is not, which explains the access denied. Downloading and installing aren't allowed remotely either, which suits a read-only report. |
-| Facts remote, rules local | The remote code only has to run in Windows PowerShell 5.1. The rules are plain PowerShell 7 code with tests for each rule and each boundary. One test sends the data through the same serializer WinRM uses, because an empty list that came back as "nothing" would have turned every server `Incomplete`. |
-| Unreachable vs Error | A `PSRemotingTransportException` means the connection failed: name not resolved, access denied, WinRM off. Each needs a different fix, so the exact message is kept. Anything else means it connected and the collection broke. |
-| Cached vs online scan | Cached takes about 1 s per server and puts no load on the update service, but it is only as current as the last scan, so scan age is a rule. Online takes seconds to a minute and shows what is available right now. |
-
-## The hardest problem (m10-01) in STAR form
-
-- **Situation:** I planned to read "reboot required" from the Windows Update API, the usual way.
-- **Task:** confirm every data source works over WinRM before building on it.
-- **Action:**
-  - Probed each source on both servers and recorded the result.
-  - `Microsoft.Update.SystemInfo` returned `0x80070005` (access denied), although the same session was a local
-    administrator and the other WUA objects worked.
-  - Found the reason in Microsoft's list of interfaces available to remote callers, and switched to the two registry
-    keys Windows sets for a pending restart.
-- **Result:** the reboot rule works on both servers, and a separate direct read agrees with it. The incident write-up
-  separates what is documented from what is inferred and not tested (that the call works in a local console
-  session). My prediction that every WUA object would work was wrong, and the write-up says so.
-
-## Likely questions
-
-**Why not WSUS, Intune or Azure Update Manager?**
-In a real environment I would use one of those for reporting across many machines. This script is for a quick check
-of a few servers, or a site without that tooling. For Azure and Arc-enabled servers, Azure Update Manager does
-assessment and patching.
-
-**Why doesn't it install updates?**
-It's a report. Installing is a change that needs a maintenance window and approval, and WUA doesn't allow remote
-installation anyway. Separating "detect" from "change" is deliberate.
-
-**What would you change for production?**
-- Run it as a dedicated account with only the remote rights it needs, not a domain admin.
-- Run it on a schedule and send the JSON to a log system with an alert on `NonCompliant`.
-- Test it against WSUS-managed clients and Windows 11.
-- Add the security update release date, so patch age is measured against the latest release instead of a fixed
-  35 days.
-
-**Did it catch anything real?**
-Two things, both with evidence:
-- **Detect, fix, verify.** It flagged my Hyper-V host for a pending reboot. I rebooted it, reran the report, and it
-  came back Compliant with 0 pending file renames (m10-02).
-- **New updates.** The morning after Patch Tuesday, before I installed anything, it flagged both servers with the
-  December security update and the .NET update pending. The daily Defender definition was still listed but not
-  counted (m10-03). After I installed them and rebooted, both came back Compliant on the new build (m10-04).
-
-**What is still unexplained?**
-What set the host's reboot flag after its last boot. The reboot cleared it before I captured the cause. Next time I
-would record the staged servicing packages and the servicing log (CBS.log) before rebooting. I'd rather say "not
-determined" than guess.
+| Identity and least privilege: role-based groups, delegated rights, authentication versus authorization | [NewHire page](NewHire-ProvisioningAutomation.README.md), [m9-01](incidents/m9-01-must-change-password-not-set.md) |
+| Account hygiene and access reviews | [AD-InactiveAccountReport page](AD-InactiveAccountReport.README.md) |
+| Update management and compliance reporting | [WindowsUpdate-ComplianceReport page](WindowsUpdate-ComplianceReport.README.md) |
+| Remote management over WinRM, troubleshooting with evidence | [Get-EndpointDiagnosticSnapshot page](Get-EndpointDiagnosticSnapshot.README.md), [m10-01](incidents/m10-01-systeminfo-access-denied.md) |
+| Automated testing and CI | [testing](testing.md), `.github/workflows/checks.yml` |

@@ -1,11 +1,8 @@
 # NewHire-ProvisioningAutomation.ps1
 
-Creates a new hire's Active Directory account with exactly the groups defined for their role. Hardened and
-live-tested in M9.
-
-## Why this exists
-Manual onboarding is slow and inconsistent. This makes account creation one command whose access is defined in a
-reviewed file, with checks before any change and a rollback if something fails halfway.
+Creates a new hire's Active Directory account with exactly the groups defined for their role. Manual onboarding is
+slow and inconsistent, so this makes it one command: access comes from a reviewed file, every check runs before any
+change, and a failure halfway rolls back. Rebuilt and tested live against my home domain in December 2026.
 
 ## Usage
 ```powershell
@@ -23,13 +20,13 @@ Returns one object: sAMAccountName, UPN, DN, role, groups added, enabled, whethe
 
 ## What it does
 1. Loads `config/newhire-roles.psd1` and checks the role exists.
-2. **Pre-flight, read only:** the manager exists, every group for the role exists, the OU exists, and the
+2. Pre-flight, read only: the manager exists, every group for the role exists, the OU exists, and the
    sAMAccountName, UPN and object name are all free. Every problem is reported at once and nothing is created.
 3. Creates the user with a 24-character random password (operating system random number generator) that is never
-   displayed, logged or returned. The account is **disabled** unless `-Enable` is given.
+   displayed, logged or returned. The account is disabled unless `-Enable` is given.
 4. Sets "must change password at next logon" again and reads `pwdLastSet` back; it must be 0 (incident m9-01).
 5. Adds the role's groups.
-6. If step 4 or 5 fails, **deletes the new account** (rollback) and throws. If the rollback also fails, the error
+6. If step 4 or 5 fails, deletes the new account (rollback) and throws. If the rollback also fails, the error
    says which account to delete by hand.
 7. Optional `-SyncServer`: starts an Entra Connect delta sync on that server over WinRM. A sync failure is a warning
    only; the account is complete and the scheduled sync picks it up.

@@ -13,9 +13,9 @@ PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding
 | `AD-InactiveAccountReport.ps1` | Finds enabled accounts nobody has signed in to | Rebuilt, 6 mocked + 4 live tests |
 | `Get-EndpointDiagnosticSnapshot.ps1` | Collects uptime, disks, memory, stopped services and recent errors from servers | Rebuilt, 7 mocked + 3 live tests |
 | `WindowsUpdate-ComplianceReport.ps1` | Says whether each server is patched, and why not | Rebuilt, 24 mocked + 13 live tests |
-| `M365-LicenseUsageReport.ps1`, `Intune-DeviceComplianceReport.ps1`, `SharePoint-BulkPermissionAudit.ps1`, `VMware-VMHealthCheck.ps1`, `AssetForecast-Export.ps1`, `AssetLifecycle_PowerQuery.pq` | Licensing, device compliance, SharePoint permissions, VMware snapshots and hardware refresh planning | Original, not tested |
+| `M365-LicenseUsageReport.ps1`, `Intune-DeviceComplianceReport.ps1`, `SharePoint-BulkPermissionAudit.ps1`, `VMware-VMHealthCheck.ps1`, `AssetForecast-Export.ps1`, `AssetLifecycle_PowerQuery.pq` | Licensing, device compliance, SharePoint permissions, VMware snapshots and hardware refresh planning | Original, not tested; each page lists the problems I found reading the code |
 
-Each script has a page in [`docs/`](docs/) with its parameters and what it needs. The rebuilt ones need PowerShell 7.2 or later, and the AD ones need RSAT. `Get-Help .\<script>.ps1 -Full` shows the same help.
+Each script has a page in [`docs/`](docs/) with its parameters, what it needs and, for the originals, what I know is wrong with them. The rebuilt ones need PowerShell 7.2 or later, and the AD ones need RSAT. `Get-Help .\<script>.ps1 -Full` shows the same help.
 
 ## Architecture
 ```mermaid

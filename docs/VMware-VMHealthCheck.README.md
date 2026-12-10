@@ -1,22 +1,28 @@
 # VMware-VMHealthCheck.ps1
 
-Connects to vCenter and reports VMs with aging or orphaned snapshots, useful
-for catching datastore bloat before it becomes a capacity problem.
+Connects to vCenter and lists VM snapshots older than a threshold, with their size. Forgotten snapshots keep growing until a datastore fills up, so it's meant to run on a schedule.
 
-## Why this exists
-Forgotten snapshots are a common, quietly expensive issue in VMware
-environments. This gives a scheduled or on-demand way to catch them early.
+Status: the original version, not rebuilt or tested. I don't have a vCenter at home to test it against.
 
 ## Usage
 ```powershell
-.\VMware-VMHealthCheck.ps1 -VCenterServer "vcenter.contoso.com" -SnapshotAgeThresholdDays 7
+.\VMware-VMHealthCheck.ps1 -VCenterServer vcenter.contoso.com -SnapshotAgeThresholdDays 7
 ```
+`Connect-VIServer` prompts for credentials.
 
 ## Parameters
-- `-VCenterServer` (string, required): vCenter FQDN or IP
-- `-SnapshotAgeThresholdDays` (int, default 7): age threshold for flagging
-- `-OutputPath` (string): CSV export location
+| Parameter | Default | Notes |
+|---|---|---|
+| `-VCenterServer` | required | vCenter name or IP address |
+| `-SnapshotAgeThresholdDays` | 7 | Snapshots this old or older are listed |
+| `-OutputPath` | `.\VMHealthCheck_<yyyyMMdd>.csv` | |
+
+## Output
+One row per old snapshot: VM name, snapshot name, created date, age in days and size in GB.
+
+## Problems I found reading the code
+- It only checks snapshot age. The original description also promised resource usage and orphaned snapshots, and neither is in the code.
+- There's no error handling. If anything fails after connecting, the script stops without disconnecting from vCenter.
 
 ## Requirements
-- VMware PowerCLI module
-- Read access to the target vCenter
+VMware PowerCLI and read access to vCenter.

@@ -34,22 +34,22 @@ Evidence: [m9-01-live-run1.txt](../evidence/m9-01-live-run1.txt)
 
 | Case | How the user was created | Expected | Actual |
 |---|---|---|---|
-| A | password, `-ChangePasswordAtLogon $true`, **disabled** | not 0 | **134410524071167934** (not 0) |
-| B | password, `-ChangePasswordAtLogon $true`, **enabled** | not 0 | **0** |
+| A | password, `-ChangePasswordAtLogon $true`, disabled | not 0 | 134410524071167934 (not 0) |
+| B | password, `-ChangePasswordAtLogon $true`, enabled | not 0 | 0 |
 | C | no password, `-ChangePasswordAtLogon $true`, disabled | 0 | 0 |
 | D | user A, then `Set-ADUser -ChangePasswordAtLogon $true` | 0 | 0 |
 
 Evidence: [m9-02-diag-pwdlastset.txt](../evidence/m9-02-diag-pwdlastset.txt)
 
-**Case B disproved the hypothesis.** An enabled account created with a password kept the flag. Only a disabled account created with a password lost it.
+Case B disproved the hypothesis. An enabled account created with a password kept the flag. Only a disabled account created with a password lost it.
 
 ## Root cause
 
-**Confirmed:** in this environment, `New-ADUser -AccountPassword <pw> -ChangePasswordAtLogon $true -Enabled $false` leaves `pwdLastSet` at the creation time instead of 0. Two disabled accounts showed it (live run 1 and case A); one enabled account did not (case B).
+Confirmed: in this environment, `New-ADUser -AccountPassword <pw> -ChangePasswordAtLogon $true -Enabled $false` leaves `pwdLastSet` at the creation time instead of 0. Two disabled accounts showed it (live run 1 and case A); one enabled account did not (case B).
 
-**Not determined:** why the cmdlet behaves differently for enabled and disabled accounts. One untested idea: enabling the account is a later write that happens to re-apply the flag. A search of Microsoft Learn (New-ADUser, Set-ADUser, pwdLastSet) did not turn up this behavior. With one sample per case, it should be treated as observed behavior, not a documented rule.
+Not determined: why the cmdlet behaves differently for enabled and disabled accounts. One untested idea: enabling the account is a later write that happens to re-apply the flag. A search of Microsoft Learn (New-ADUser, Set-ADUser, pwdLastSet) did not turn up this behavior. With one sample per case, it should be treated as observed behavior, not a documented rule.
 
-**Contributing cause (the M9 change itself):** the original script created accounts enabled, so it would not have hit this. The M9 change to create accounts disabled by default exposed it, and the mocked tests assumed the cmdlet does what its parameter says.
+Contributing cause (the M9 change itself): the original script created accounts enabled, so it would not have hit this. The M9 change to create accounts disabled by default exposed it, and the mocked tests assumed the cmdlet does what its parameter says.
 
 ## Remediation
 
@@ -70,6 +70,6 @@ Evidence: [m9-03-live-run2.txt](../evidence/m9-03-live-run2.txt)
 
 ## Prevention
 
-- **Verify security settings by reading them back from the system,** not by trusting the parameter that set them. The script now does this for the one setting that protects the first password.
-- **Mocked tests prove the script's logic; only a live test proves what the platform actually does.** The live test suite stays in `tests/live/` and is rerun before changes to the provisioning flow.
-- **Write the hypothesis and its expected results down before the diagnostic run,** so a wrong guess is visible (case B) instead of being explained away afterwards.
+- Verify security settings by reading them back from the system, not by trusting the parameter that set them. The script now does this for the one setting that protects the first password.
+- Mocked tests prove the script's logic; only a live test proves what the platform actually does. The live test suite stays in `tests/live/` and is rerun before changes to the provisioning flow.
+- Write the hypothesis and its expected results down before the diagnostic run, so a wrong guess is visible (case B) instead of being explained away afterwards.

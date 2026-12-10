@@ -1,11 +1,9 @@
 # WindowsUpdate-ComplianceReport.ps1
 
-Reports Windows Update compliance for one or more Windows computers, with the reason for every finding. Read only:
-nothing is downloaded, installed or changed. Hardened and live-tested in M10.
-
-## Why this exists
-A quick patch-compliance pass outside a full WSUS, Intune or Azure Update Manager console: spot-checking a site, a
-group of servers or a single machine before a change window, and saying exactly why a machine is not compliant.
+Reports Windows Update compliance for one or more Windows computers, with the reason for every finding. It only
+reads: nothing is downloaded, installed or changed. I use it for a quick patch check outside WSUS, Intune or Azure
+Update Manager, like spot-checking a few servers before a change window. Rebuilt and tested live against my home servers
+in December 2026, including one full patch cycle.
 
 ## Usage
 ```powershell
@@ -17,7 +15,7 @@ Each computer returns one object. The run writes a CSV (one row per computer) an
 holding everything, including each pending update and each unresolved failed install.
 
 ## How it decides
-One WinRM call per computer collects **facts**. The **rules** run on the admin PC, so they are tested without a server.
+One WinRM call per computer collects facts. The rules run on the admin PC, so they are tested without a server.
 
 | Rule | Source of the fact | NonCompliant when |
 |---|---|---|

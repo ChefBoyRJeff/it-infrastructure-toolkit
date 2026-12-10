@@ -1,11 +1,9 @@
 # Get-EndpointDiagnosticSnapshot.ps1
 
-Collects a triage snapshot from one or more Windows endpoints: uptime, disks, memory, automatic services that are
-not running, and recent System log errors. Hardened and live-tested in M9.
-
-## Why this exists
-A first-response check before escalating a ticket or remoting in: the common causes of "the PC is slow / a service
-is down" in one structured result.
+Collects a triage snapshot from one or more Windows computers: uptime, disks, memory, automatic services that aren't
+running, and recent System log errors. It's what I run before escalating a ticket or remoting in, because it covers
+the usual causes of "the PC is slow" or "a service is down" in one result. Rebuilt and tested live against my home
+servers in December 2026.
 
 ## Usage
 ```powershell

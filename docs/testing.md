@@ -30,14 +30,14 @@ push to `main`. It is a required check for `main`.
 | `Get-EndpointDiagnosticSnapshot.ps1` | 7 |
 | `NewHire-ProvisioningAutomation.ps1` | 19 |
 | `WindowsUpdate-ComplianceReport.ps1` | 24 |
-| **Total** | **64** |
+| Total | 64 |
 
 Results: 40 passed on 12-06-2026 (M9), and 64 passed on 12-08-2026 (M10), each on Linux (development) and on the
 Windows admin PC (check 0.1 of each live run).
 
 ## 2. Live tests (by hand)
 
-### M9: Active Directory and endpoint scripts
+### Active Directory and endpoint scripts (M9)
 
 ```powershell
 ./tests/live/Invoke-LiveTests.ps1
@@ -58,7 +58,7 @@ Needs: the ActiveDirectory module, network access to `lark-dc01` (AD Web Service
 `tests/live/Test-PwdLastSetBehavior.ps1` is the diagnostic for m9-01. It creates three users with the plain AD
 cmdlets, reads `pwdLastSet` on each and deletes them.
 
-### M10: Windows Update compliance
+### Windows Update compliance (M10)
 
 ```powershell
 ./tests/live/Test-WindowsUpdateCompliance.ps1
@@ -97,12 +97,12 @@ update directly, then runs the merged report with cached results and with `-Onli
 
 ## Not covered
 
-- **A genuinely inactive account.** LastLogonDate cannot be set by hand and the home domain is under 90 days old;
+- A genuinely inactive account. LastLogonDate cannot be set by hand and the home domain is under 90 days old;
   mocked tests only.
-- **`-SyncServer` (Entra Connect delta sync).** Not tested live yet; mocked tests only. This line used to say there
+- `-SyncServer` (Entra Connect delta sync). Not tested live yet; mocked tests only. This line used to say there
   was no Entra Connect server at home, which was wrong: lark-sync01 runs Entra Connect Sync, so it can be tested.
-- **Windows Update on other systems.** Tested on two Windows Server 2025 servers that get updates straight from
+- Windows Update on other systems. Tested on two Windows Server 2025 servers that get updates straight from
   Microsoft. Not tested against a WSUS-managed computer, Windows 11, or a computer with a failed cumulative update
   (the unresolved-failure rule is covered by mocked tests only).
-- **More than one domain controller.** The home domain has one DC, so replication delay between DCs was not tested.
+- More than one domain controller. The home domain has one DC, so replication delay between DCs was not tested.
   The new-hire script sends every read and write to the same `-Server` for this reason.

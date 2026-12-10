@@ -1,11 +1,9 @@
 # AD-InactiveAccountReport.ps1
 
-Reports enabled Active Directory user accounts that have not signed in within a threshold, for security reviews,
-license reclamation and offboarding cleanup. Hardened and live-tested in M9.
-
-## Why this exists
-Stale accounts are a common audit finding and an easy way in for an attacker. This gives a repeatable list without
-a full identity governance platform.
+Lists enabled Active Directory accounts nobody has signed in to within a threshold. I use it for security reviews,
+license cleanup and offboarding: stale accounts are a common audit finding and an easy way in for an attacker, and this
+gives a repeatable list without an identity governance platform. Rebuilt and tested live against my home domain in
+December 2026.
 
 ## Usage
 ```powershell
@@ -39,13 +37,13 @@ Disabled accounts are excluded by the query itself (an LDAP filter evaluated on 
 | `-LogPath` | `<temp>\it-toolkit-logs\AD-InactiveAccountReport_<yyyyMMdd>.log` | JSON lines |
 
 ## Design decisions
-- **Minimum threshold of 15 days.** LastLogonDate comes from `lastLogonTimestamp`, which domain controllers only
+- Minimum threshold of 15 days. LastLogonDate comes from `lastLogonTimestamp`, which domain controllers only
   update when the stored value is 9 to 14 days old (Microsoft Learn: the Last-Logon-Timestamp schema page and
   "The lastLogonTimestamp attribute ... may not be accurate"). A shorter threshold could flag people who signed in
   within the last two weeks.
-- **Fail loudly.** Any AD error stops the script with "AD query failed, no report written". The old version could
+- Fail loudly. Any AD error stops the script with "AD query failed, no report written". The old version could
   produce an empty report on failure, which reads the same as "no stale accounts".
-- **New accounts are not stale.** Without this rule, every account created for a future start date shows up.
+- New accounts are not stale. Without this rule, every account created for a future start date shows up.
 
 ## Tested
 - 6 mocked Pester tests (`tests/AD-InactiveAccountReport.Tests.ps1`).

@@ -75,9 +75,9 @@ Live run 1 (`docs/evidence/m10-01-live-run1.txt`):
 `lark-hv01` last booted 12-01-2026 10:57 AM (server time), after its November updates, yet the Component Based
 Servicing flag was set and 62 file renames were pending.
 
-**Update 12-08-2026:** the host was rebooted at 10:08 AM. The rerun at 10:11 AM
+Update 12-08-2026: the host was rebooted at 10:08 AM. The rerun at 10:11 AM
 ([m10-02](../evidence/m10-02-after-reboot.txt)) showed the flag cleared, 0 pending file renames, and `lark-hv01`
-Compliant. What set the flag after the 12-01 boot was **not determined**: the reboot cleared it before its source was
+Compliant. What set the flag after the 12-01 boot was not determined: the reboot cleared it before its source was
 captured. Next time, before rebooting, record which packages Component Based Servicing has staged (for example
 `Get-WindowsPackage -Online | Where-Object PackageState -ne Installed`) and the matching entries in
 `C:\Windows\Logs\CBS\CBS.log`.

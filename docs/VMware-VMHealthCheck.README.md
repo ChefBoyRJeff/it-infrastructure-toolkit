@@ -2,7 +2,7 @@
 
 Connects to vCenter and lists VM snapshots older than a threshold, with their size. Forgotten snapshots keep growing until a datastore fills up, so it's meant to run on a schedule.
 
-Status: the original version, not rebuilt or tested. I don't have a vCenter at home to test it against.
+Status: the original version, kept as a reference script for an environment that has vCenter. Not rebuilt or tested: I don't have a vCenter at home.
 
 ## Usage
 ```powershell

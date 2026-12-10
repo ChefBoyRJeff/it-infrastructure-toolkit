@@ -1,6 +1,6 @@
 # Testing
 
-The five rebuilt scripts are tested with mocked tests, and the four that touch Active Directory or servers are also tested live. Mocked tests prove the script's logic on any machine, and run on
+The eight rebuilt scripts are tested with mocked tests, and the four that touch Active Directory or servers are also tested live. The three Microsoft 365 scripts are mocked only: my tenant has no Microsoft 365 licenses. Mocked tests prove the script's logic on any machine, and run on
 every pull request. Live tests prove what Active Directory and Windows actually do, and run by hand against the
 Larkspur home domain and servers. Neither replaces the other: incident
 [m9-01](incidents/m9-01-must-change-password-not-set.md) passed every mocked test and was caught by the live test. In
@@ -13,11 +13,12 @@ M10 the order was reversed: read-only probes measured the real servers first, an
 ./scripts/Invoke-ToolkitChecks.ps1
 ```
 - PSScriptAnalyzer (`PSScriptAnalyzerSettings.psd1`) on the hardened files. Any warning or error fails.
-- Pester on `tests/*.Tests.ps1`. Every AD, CIM, event log, hotfix, Windows Update and remoting call is mocked: no
-  domain, no network, no credentials. `tests/StandIns.ps1` defines stand-in functions for those commands, so the
+- Pester on `tests/*.Tests.ps1`. Every AD, CIM, event log, hotfix, Windows Update, remoting, Microsoft Graph and
+  SharePoint Online call is mocked: no domain, no tenant, no network, no credentials. `tests/StandIns.ps1` defines stand-in functions for those commands, so the
   tests behave the same on Linux (where they do not exist) and on Windows (where the real AD cmdlets would bind
   parameters differently). `New-Object -ComObject` only exists on Windows, so its stand-in takes `-ComObject` and
-  passes every other call to the real `New-Object`.
+  passes every other call to the real `New-Object`. M12 added stand-ins for the Graph and SharePoint cmdlets, so the
+  Microsoft 365 tests need none of those modules installed.
 - Fails if a stand-in function is left behind after the tests.
 
 The GitHub workflow `.github/workflows/checks.yml` ("Lint and test") runs the same script on every pull request and
@@ -25,16 +26,20 @@ push to `main`. It is a required check for `main`.
 
 | Area | Tests |
 |---|---|
-| `ToolkitCommon` module | 8 |
+| `ToolkitCommon` module | 14 |
 | `AD-InactiveAccountReport.ps1` | 6 |
 | `Get-EndpointDiagnosticSnapshot.ps1` | 7 |
 | `NewHire-ProvisioningAutomation.ps1` | 19 |
 | `WindowsUpdate-ComplianceReport.ps1` | 24 |
 | `AssetForecast-Export.ps1` | 14 |
-| Total | 78 |
+| `M365-LicenseUsageReport.ps1` | 10 |
+| `Intune-DeviceComplianceReport.ps1` | 7 |
+| `SharePoint-BulkPermissionAudit.ps1` | 9 |
+| Total | 110 |
 
-Results: 40 passed on 12-06-2026 (M9), 64 passed on 12-08-2026 (M10), and 78 passed on 12-10-2026 (M11), each on
-Linux (development) and on the Windows admin PC (check 0.1 of each live run; section 1 of m11-01).
+Results: 40 passed on 12-06-2026 (M9), 64 passed on 12-08-2026 (M10), 78 passed on 12-10-2026 (M11) and 110 passed
+on 12-10-2026 (M12), each on Linux (development) and on the Windows admin PC (check 0.1 of each live run; section 1
+of m11-01 and m12-01).
 
 ## 2. Live tests (by hand)
 
@@ -93,11 +98,18 @@ of the repository; their output is kept as evidence of what the design was based
 | M10 after Patch Tuesday, before installing | 12-09-2026 09:22 AM | both NonCompliant: December security updates pending | [m10-03](evidence/m10-03-patch-tuesday.txt) |
 | M10 after installing the December updates | 12-09-2026 10:48 AM | both Compliant, build 26100.34029 | [m10-04](evidence/m10-04-after-updates.txt) |
 | M11 asset forecast, original vs rebuilt | 12-10-2026 12:07 PM | checks 78 passed; the rebuild finds the 2 overdue assets and stops on 3 of 4 broken inputs, where the original wrote a report every time | [m11-01](evidence/m11-01-asset-forecast.txt) |
+| M12 Microsoft 365 scripts, original vs rebuilt (mocked) | 12-10-2026 04:38 PM | checks 110 passed; on the same synthetic data the rebuilds flag the never-used account, the stale devices and the everyone claim the originals missed; with no SharePoint connection the original wrote an empty audit, the rebuild stopped | [m12-01](evidence/m12-01-cloud-scripts.txt) |
 
 Runs m10-02 to m10-04 used a scratch wrapper (not in the repository) that reads each server's last boot and newest OS
 update directly, then runs the merged report with cached results and with `-OnlineScan`.
 
 ## Not covered
+
+- The Microsoft 365, Intune and SharePoint scripts against a real tenant. The tenant has no Microsoft 365, Intune or
+  SharePoint licenses, so m12-01 runs both versions through stand-in functions. Two things only a real tenant can
+  show: how the Graph cmdlets report a refused request (the stand-ins throw), and whether the SharePoint property
+  names the audit reads match what the module returns.
+- `VMware-VMHealthCheck.ps1` and `AssetLifecycle_PowerQuery.pq`: no vCenter and no Excel desktop to test against.
 
 - A genuinely inactive account. LastLogonDate cannot be set by hand and the home domain is under 90 days old;
   mocked tests only.

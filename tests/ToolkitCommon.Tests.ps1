@@ -58,3 +58,51 @@ Describe 'Get-ToolkitLogPath' {
         Get-ToolkitLogPath -Script 'Abc' | Should -BeLike "*it-toolkit-logs*Abc_$(Get-Date -Format 'yyyyMMdd').log"
     }
 }
+
+Describe 'ConvertTo-ToolkitUtcDate (M12)' {
+    It 'returns UTC for a DateTimeOffset, a UTC or unspecified DateTime, and an ISO 8601 string' {
+        $want = [datetime]::new(2026, 3, 1, 12, 0, 0, [DateTimeKind]::Utc)
+        ConvertTo-ToolkitUtcDate ([datetimeoffset]::new(2026, 3, 1, 7, 0, 0, [timespan]::FromHours(-5))) | Should -Be $want
+        ConvertTo-ToolkitUtcDate $want | Should -Be $want
+        (ConvertTo-ToolkitUtcDate ([datetime]::new(2026, 3, 1, 12, 0, 0))).Kind | Should -Be 'Utc'
+        ConvertTo-ToolkitUtcDate '2026-03-01T12:00:00Z' | Should -Be $want
+        ConvertTo-ToolkitUtcDate '2026-03-01T07:00:00-05:00' | Should -Be $want
+    }
+    It 'returns nothing for null, empty text and the 0001-01-01 "never" value' {
+        ConvertTo-ToolkitUtcDate $null | Should -BeNullOrEmpty
+        ConvertTo-ToolkitUtcDate ' ' | Should -BeNullOrEmpty
+        ConvertTo-ToolkitUtcDate ([datetime]::MinValue) | Should -BeNullOrEmpty
+        ConvertTo-ToolkitUtcDate '0001-01-01T00:00:00Z' | Should -BeNullOrEmpty
+    }
+    It 'throws on text that is not a date' {
+        { ConvertTo-ToolkitUtcDate 'yesterday' } | Should -Throw
+    }
+}
+
+Describe 'Connect-ToolkitGraph (M12)' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot 'StandIns.ps1')
+        Add-StandIns
+    }
+    AfterAll { Remove-StandIns }
+    It 'reuses a delegated session that already has every scope' {
+        Mock Get-MgContext { [pscustomobject]@{ AuthType = 'Delegated'; Scopes = @('User.Read.All', 'AuditLog.Read.All', 'openid') } } -ModuleName ToolkitCommon
+        Mock Connect-MgGraph {} -ModuleName ToolkitCommon
+        Connect-ToolkitGraph -Scopes 'User.Read.All', 'AuditLog.Read.All' | Should -Be 'existing session reused'
+        Should -Invoke Connect-MgGraph -ModuleName ToolkitCommon -Times 0
+    }
+    It 'signs in again when a scope is missing' {
+        Mock Get-MgContext { [pscustomobject]@{ AuthType = 'Delegated'; Scopes = @('User.Read.All') } } -ModuleName ToolkitCommon
+        Mock Connect-MgGraph {} -ModuleName ToolkitCommon
+        Connect-ToolkitGraph -Scopes 'User.Read.All', 'AuditLog.Read.All' | Should -Be 'signed in'
+        Should -Invoke Connect-MgGraph -ModuleName ToolkitCommon -Times 1 -Exactly -ParameterFilter { $Scopes -contains 'AuditLog.Read.All' -and $NoWelcome }
+    }
+    It 'signs in when there is no session, and reuses an app-only session as is' {
+        Mock Get-MgContext {} -ModuleName ToolkitCommon
+        Mock Connect-MgGraph {} -ModuleName ToolkitCommon
+        Connect-ToolkitGraph -Scopes 'User.Read.All' | Should -Be 'signed in'
+        Mock Get-MgContext { [pscustomobject]@{ AuthType = 'AppOnly'; Scopes = @() } } -ModuleName ToolkitCommon
+        Connect-ToolkitGraph -Scopes 'User.Read.All' | Should -Be 'app-only session reused'
+        Should -Invoke Connect-MgGraph -ModuleName ToolkitCommon -Times 1 -Exactly
+    }
+}

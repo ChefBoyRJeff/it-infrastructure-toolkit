@@ -1,4 +1,4 @@
-# Stand-in commands for the tests (M9; Get-HotFix and New-Object -ComObject added in M10). Every AD, CIM, event log
+# Stand-in commands for the tests (M9; Get-HotFix and New-Object -ComObject added in M10; Graph and SharePoint in M12). Every AD, CIM, event log
 # and hotfix command the scripts call is replaced by a global function with the same name and the parameters the
 # scripts use, so Pester mocks behave the same everywhere: on Linux (GitHub) these commands do not exist at all, and on
 # Windows the real AD cmdlets bind -Identity to typed objects, which would make ParameterFilter comparisons differ from
@@ -21,6 +21,15 @@ function Add-StandIns {
     Add-StandIn 'Get-CimInstance' '$ClassName, $Filter, $ComputerName'
     Add-StandIn 'Get-WinEvent' '$FilterHashtable, $MaxEvents, $ComputerName'
     Add-StandIn 'Get-HotFix' '$Id, $ComputerName, $Credential'
+    # M12: Microsoft Graph and SharePoint Online commands
+    Add-StandIn 'Get-MgContext' ''
+    Add-StandIn 'Connect-MgGraph' '[string[]]$Scopes, [switch]$NoWelcome'
+    Add-StandIn 'Get-MgUser' '[switch]$All, [string[]]$Property'
+    Add-StandIn 'Get-MgSubscribedSku' '[switch]$All'
+    Add-StandIn 'Get-MgDeviceManagementManagedDevice' '[switch]$All, [string[]]$Property'
+    Add-StandIn 'Connect-SPOService' '$Url'
+    Add-StandIn 'Get-SPOUser' '$Site, $Limit'
+    Add-StandIn 'Get-SPOSiteGroup' '$Site'
 }
 
 function Add-NewObjectStandIn {
@@ -38,7 +47,9 @@ function Add-NewObjectStandIn {
 function Remove-StandIns {
     # Removes only functions this file created (their body names them as stand-ins), never a real command.
     $names = 'Get-ADUser', 'Get-ADGroup', 'Get-ADObject', 'Get-ADOrganizationalUnit', 'New-ADUser', 'Set-ADUser',
-    'Add-ADGroupMember', 'Remove-ADUser', 'Get-CimInstance', 'Get-WinEvent', 'Get-HotFix', 'New-Object'
+    'Add-ADGroupMember', 'Remove-ADUser', 'Get-CimInstance', 'Get-WinEvent', 'Get-HotFix', 'New-Object',
+    'Get-MgContext', 'Connect-MgGraph', 'Get-MgUser', 'Get-MgSubscribedSku', 'Get-MgDeviceManagementManagedDevice',
+    'Connect-SPOService', 'Get-SPOUser', 'Get-SPOSiteGroup'
     foreach ($n in $names) {
         $f = Get-Command -Name $n -CommandType Function -ErrorAction SilentlyContinue
         if ($f -and $f.Definition -like '*stand-in*') { Remove-Item -Path "function:$n" }   # "function:global:x" does not remove

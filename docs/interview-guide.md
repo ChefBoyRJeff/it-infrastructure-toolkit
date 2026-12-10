@@ -1,6 +1,6 @@
 # Interview guide
 
-How I talk about this toolkit in an interview. The scripts started as generalized versions of ones I used at work. I rebuilt four of them and tested them against my home Active Directory domain and its two servers, so I describe that part as hands-on project work in a home domain, not production experience. The proof is in [`evidence/`](evidence/) and the [incident reports](incidents/).
+How I talk about this toolkit in an interview. The scripts started as generalized versions of ones I used at work. I rebuilt four of them and tested them against my home Active Directory domain and its two servers, so I describe that part as hands-on project work in a home domain, not production experience. Later I rebuilt four more: the asset forecast and the three Microsoft 365 scripts. The Microsoft 365 ones are tested with mocks only, and I say that every time. The proof is in [`evidence/`](evidence/) and the [incident reports](incidents/).
 
 ## The 30-second version
 I took four PowerShell scripts I'd used for everyday admin work and rebuilt them properly: new-hire provisioning, an inactive-account report, a server health snapshot and a Windows Update compliance report. Each one checks everything before it changes anything, fails loudly instead of writing an empty report, and has mocked Pester tests that run on every pull request. Then I tested them live against my home domain. The live tests found two things no mock could: a disabled new account that didn't get "must change password", and a Windows Update call that's denied over remote PowerShell. The patch report then caught a real pending reboot and a real Patch Tuesday.
@@ -8,7 +8,7 @@ I took four PowerShell scripts I'd used for everyday admin work and rebuilt them
 ## 3-5 minute walkthrough
 Problem (40 s). The scripts looked finished but had never been tested, and they had real defects. The onboarding script copied every group the manager belonged to, including any admin access, and used a guessable password pattern. The health script called `Get-Service -ComputerName`, which doesn't exist in PowerShell 7. The inactive-account report could turn a failed query into an empty, "all clear" report. And the patch report only looked at the newest hotfix date and called every error "Unreachable".
 
-What I built (60 s). Groups for a new hire now come from a role file that only changes through a pull request, and the account is created disabled with a random password nobody sees. Every check runs before anything is created, and a failure halfway rolls back. The reports stop with an error instead of writing an empty file. The patch report collects facts over WinRM and applies five rules on my PC, so every finding has a reason. There are 78 mocked Pester tests and PSScriptAnalyzer behind a required GitHub check, including the asset forecast I rebuilt later.
+What I built (60 s). Groups for a new hire now come from a role file that only changes through a pull request, and the account is created disabled with a random password nobody sees. Every check runs before anything is created, and a failure halfway rolls back. The reports stop with an error instead of writing an empty file. The patch report collects facts over WinRM and applies five rules on my PC, so every finding has a reason. There are 110 mocked Pester tests and PSScriptAnalyzer behind a required GitHub check, including the asset forecast and the three Microsoft 365 scripts I rebuilt later.
 
 What the live tests found (60 s). The first live AD run failed one of 17 checks: a disabled account created with `-ChangePasswordAtLogon $true` didn't get the flag. I wrote down a hypothesis before testing it, and a small diagnostic proved me partly wrong. Now the script sets the flag in a separate step, reads it back and rolls back if it isn't set. The rerun passed 17 of 17. For the patch report, I probed every data source before writing code, and the usual reboot check came back access denied over WinRM. Microsoft's list of what remote callers may use explained why, so the report reads the registry instead.
 
@@ -33,6 +33,7 @@ Results (30 s). Over one patch cycle, the report flagged my Hyper-V host for a p
 | A report that's always red | The only pending update on both servers was a Defender definition, released several times a day | Excluded definition updates by Windows Update's own category, not by title | The report flags real patches; definitions are listed but not counted ([m10-00](evidence/m10-00-probes.txt)) |
 | Detect, fix, verify | The report flagged lark-hv01 for a pending reboot | Rebooted, reran | Compliant, with pending file renames 62 to 0 ([m10-02](evidence/m10-02-after-reboot.txt)) |
 | Patch Tuesday | The morning after, both servers NonCompliant with KB5134635 and KB5137282 pending | Installed them and rebooted | Both Compliant on build 26100.34029 ([m10-03](evidence/m10-03-patch-tuesday.txt), [m10-04](evidence/m10-04-after-updates.txt)) |
+| Reports that looked right on fake data | My tenant has no Microsoft 365 licenses, so the license, Intune and SharePoint scripts could only be tested with stand-ins | Ran the original and the rebuilt version of each through the same stand-ins and the same synthetic data, plus a failure case for each | The originals flagged a daily phone user as inactive, missed a never-used account, showed two silent devices as compliant, and wrote an empty SharePoint audit with no connection; the rebuilds didn't ([m12-01](evidence/m12-01-cloud-scripts.txt)) |
 | A forecast that hid the backlog | The original asset forecast never counted assets already past five years, and a blank date reused the previous row's date | Rebuilt it with an `Overdue` row and errors that name the line, then ran both versions side by side on the same inputs | The rebuild found 2 overdue assets the original missed, and stopped on 3 of 4 broken inputs where the original wrote a report anyway ([m11-01](evidence/m11-01-asset-forecast.txt)) |
 
 ## Questions I expect
@@ -57,6 +58,15 @@ It's a report. Installing is a change that needs a maintenance window and approv
 **Q: What's the difference between authentication and authorization here?**
 `-Credential` authenticates me to the domain controller. What that account may do, like create users in an OU or change group membership, is authorization, set by delegation on those objects. The role file controls the new hire's authorization.
 
+**Q: Your Microsoft 365 scripts have never touched a real tenant. Why should I trust them?**
+You shouldn't trust them fully yet, and the pages say so. What the mocks prove is the logic: which accounts get flagged, which devices count as stale, and that a failed call stops the script instead of producing an empty report. I checked every permission and property against Microsoft's documentation before writing code. What they can't prove is how the real cmdlets behave, for example whether a refused Graph call throws or just writes an error. The script handles both, but I'd still do a first real run next to the admin center and compare.
+
+**Q: Why the last successful sign-in and not the last sign-in?**
+Graph's `lastSignInDateTime` is the last interactive attempt, and it counts failed attempts too. Someone who reads mail on a phone may not sign in interactively for months, because the app signs in non-interactively. In my test data the original flagged exactly that user. `lastSuccessfulSignInDateTime` covers both kinds and only counts successes, but Microsoft only started recording it at the end of 2023, so the script falls back to the later of the two attempt times and says which one it used.
+
+**Q: Why not just use the Microsoft 365 admin center reports?**
+For one tenant and a quick look, I would. The script is for a repeatable review: the same rules every month, a CSV you can hand to finance, and a per-SKU count of licenses sitting on accounts nobody uses.
+
 **Q: Did you write this yourself?**
 I designed and ran it, and made the decisions: the role file, disabled by default, failing loudly, facts remote and rules local. I used an AI coding assistant to write and review code and tests, and I verified everything by running the checks and the live tests myself. The evidence files are unedited output from those runs.
 
@@ -67,7 +77,8 @@ I designed and ran it, and made the decisions: the role file, disabled by defaul
 4. A server shows `Unreachable`. Give three different causes.
 5. Why does the patch report collect facts remotely but apply the rules locally?
 6. What would you change before running the new-hire script in production?
-7. Five of the ten scripts are still the originals. What's wrong with them, and how do you know?
+7. You rebuilt the Microsoft 365 scripts without a tenant. What did you check, and what's still unproven?
+8. Two of the ten scripts are still the originals. Why did you leave them?
 
 ### Model answers
 Check your own answers against these. Don't memorize them; an answer recited word for word sounds rehearsed.
@@ -84,13 +95,16 @@ Check your own answers against these. Don't memorize them; an answer recited wor
 
 **6. New-hire in production.** Run it as a dedicated account with delegated rights on the user OU and the role groups, not a domain admin. Trigger it from the HR system instead of by hand. Add a Temporary Access Pass in Entra ID for the first sign-in. Test it in a domain with two domain controllers, and send the JSON logs to a central log system.
 
-**7. The originals.** Each one's page lists the problems I found by reading the code against Microsoft's documentation. A few examples: the M365 license report asks Graph for the wrong permissions to read sign-in activity, the SharePoint audit never connects to SharePoint, and the Power Query script subtracts a date from a datetime, which M doesn't allow. I say "found by reading", because I haven't run them. The asset forecast was on that list too; when I rebuilt it, running the original side by side showed one more problem reading hadn't: a blank purchase date silently reused the previous row's date.
+**7. Microsoft 365 without a tenant.** Before writing code I checked each permission, property and value against Microsoft's docs: `AuditLog.Read.All` and Entra ID P1 for sign-in data, `LicenseAssignment.Read.All` for the license list, the seven Intune compliance states, and that the SharePoint module needs `Connect-SPOService` first and `-UseWindowsPowerShell` on PowerShell 7. Then 26 mocked tests, and a side-by-side run of the originals and the rebuilds on the same synthetic data. Still unproven: how the real cmdlets fail, and whether the SharePoint property names match a live tenant. A first real run next to the admin center would settle both.
+
+**8. The two originals.** The VMware check needs a vCenter and the Power Query script needs Excel desktop, and I have neither at home. They're useful in an environment that has them, so I kept them as reference scripts and say they're untested. Their pages list the problems I found by reading the code, for example the Power Query script subtracts a date from a datetime, which M doesn't allow. When I rebuilt the others, running the originals side by side found problems reading hadn't, like the asset forecast reusing the previous row's date when one was blank.
 
 ## Honest limits
 - One domain controller and two servers, no WSUS and no Windows 11 clients.
 - No live test of a genuinely inactive account (the domain is too new) or of the new-hire script's `-SyncServer` option.
 - Why `New-ADUser` skips the password flag on disabled accounts, and what set lark-hv01's reboot flag on 12-01, are still unexplained.
-- Five scripts are untested originals with known problems.
+- The Microsoft 365, Intune and SharePoint scripts are tested with mocks only; none has run against a real tenant.
+- Two scripts (VMware and Power Query) are untested originals with known problems.
 
 ## Skills this maps to
 The toolkit is mostly on-premises Windows administration, so it sits next to AZ-104 rather than inside it.
@@ -101,4 +115,5 @@ The toolkit is mostly on-premises Windows administration, so it sits next to AZ-
 | Account hygiene and access reviews | [AD-InactiveAccountReport page](AD-InactiveAccountReport.README.md) |
 | Update management and compliance reporting | [WindowsUpdate-ComplianceReport page](WindowsUpdate-ComplianceReport.README.md) |
 | Remote management over WinRM, troubleshooting with evidence | [Get-EndpointDiagnosticSnapshot page](Get-EndpointDiagnosticSnapshot.README.md), [m10-01](incidents/m10-01-systeminfo-access-denied.md) |
+| Microsoft 365 licensing, device compliance and SharePoint access reviews with Microsoft Graph (least privilege read permissions) | [licenses](M365-LicenseUsageReport.README.md), [Intune](Intune-DeviceComplianceReport.README.md), [SharePoint](SharePoint-BulkPermissionAudit.README.md) |
 | Automated testing and CI | [testing](testing.md), `.github/workflows/checks.yml` |

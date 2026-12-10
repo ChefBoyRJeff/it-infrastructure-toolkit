@@ -64,6 +64,28 @@ Needs: the ActiveDirectory module, network access to `lark-dc01` (AD Web Service
 `tests/live/Test-PwdLastSetBehavior.ps1` is the diagnostic for m9-01. It creates three users with the plain AD
 cmdlets, reads `pwdLastSet` on each and deletes them.
 
+### Entra Connect delta sync (`-SyncServer`)
+
+```powershell
+./tests/live/Test-SyncServer.ps1
+```
+Needs: the ActiveDirectory module, AD Web Services (9389) on `lark-dc01`, WinRM (5985) to `lark-sync01` and
+`lark-dc01`, and the `LARKSPUR\jeff.admin` password, typed into a `Get-Credential` prompt. Takes 1 to 6 minutes, most of
+it waiting for the sync. Writes `output/syncserver-live.txt` (gitignored) with GUIDs, e-mail addresses and the tenant
+name masked. The test OU is outside the synced OU, so nothing from the test reaches Entra ID.
+
+| # | Checks |
+|---|---|
+| 1 | `lark-sync01` reachable, ADSync loads, no sync running, not in staging mode |
+| 2 | Temporary `OU=Toolkit-Test` with 2 groups and a disabled manager |
+| 3 | New hire with `-SyncServer`: `SyncStarted` True and logged |
+| 4 | The cycle is seen running and finishes; no errors from the sync engine in the Application log since it started |
+| 5 | `-SyncServer` pointing at a host that does not exist: account still created, `SyncStarted` False, warning logged |
+| 6 | No operation blocked by the domain's LDAP protections (Directory Service 3044-3046) |
+| 7 | Teardown: the OU and every test account deleted |
+
+It doesn't read the sync run history: `Get-ADSyncRunProfileResult` fails over WinRM (m9-04, run 3).
+
 ### Windows Update compliance (M10)
 
 ```powershell
@@ -98,6 +120,7 @@ of the repository; their output is kept as evidence of what the design was based
 | M10 after Patch Tuesday, before installing | 12-09-2026 09:22 AM | both NonCompliant: December security updates pending | [m10-03](evidence/m10-03-patch-tuesday.txt) |
 | M10 after installing the December updates | 12-09-2026 10:48 AM | both Compliant, build 26100.34029 | [m10-04](evidence/m10-04-after-updates.txt) |
 | M11 asset forecast, original vs rebuilt | 12-10-2026 12:07 PM | checks 78 passed; the rebuild finds the 2 overdue assets and stops on 3 of 4 broken inputs, where the original wrote a report every time | [m11-01](evidence/m11-01-asset-forecast.txt) |
+| `-SyncServer` live, after LDAP enforcement | 12-10-2026 05:04 PM to 05:23 PM | first run stopped before creating anything (net.pipe error); diagnosis showed only the run-history cmdlet fails over WinRM; rerun 9 passed, 0 failed | [m9-04](evidence/m9-04-syncserver-live.txt) |
 | M12 Microsoft 365 scripts, original vs rebuilt (mocked) | 12-10-2026 04:38 PM | checks 110 passed; on the same synthetic data the rebuilds flag the never-used account, the stale devices and the everyone claim the originals missed; with no SharePoint connection the original wrote an empty audit, the rebuild stopped | [m12-01](evidence/m12-01-cloud-scripts.txt) |
 
 Runs m10-02 to m10-04 used a scratch wrapper (not in the repository) that reads each server's last boot and newest OS
@@ -113,8 +136,6 @@ update directly, then runs the merged report with cached results and with `-Onli
 
 - A genuinely inactive account. LastLogonDate cannot be set by hand and the home domain is under 90 days old;
   mocked tests only.
-- `-SyncServer` (Entra Connect delta sync). Not tested live yet; mocked tests only. This line used to say there
-  was no Entra Connect server at home, which was wrong: lark-sync01 runs Entra Connect Sync, so it can be tested.
 - Windows Update on other systems. Tested on two Windows Server 2025 servers that get updates straight from
   Microsoft. Not tested against a WSUS-managed computer, Windows 11, or a computer with a failed cumulative update
   (the unresolved-failure rule is covered by mocked tests only).

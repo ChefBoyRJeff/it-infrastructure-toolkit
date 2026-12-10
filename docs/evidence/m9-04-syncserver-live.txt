@@ -1,0 +1,199 @@
+# M9 follow-up evidence, 12-10-2026: live test of NewHire-ProvisioningAutomation.ps1 -SyncServer against lark-sync01
+# (Entra Connect Sync), the day LDAP enforcement was turned on in the home domain (04:56 PM). Four runs, in order, from
+# scratch scripts; the final test is tests/live/Test-SyncServer.ps1.
+#   1. 05:04 PM  first test run: stopped at its first remote read with a net.pipe error, before creating anything
+#   2. 05:06 PM  read-only diagnosis: the ADSync service had been running since 12-09 10:46 AM; the scheduler answers
+#   3. 05:13 PM  read-only, each ADSync cmdlet on its own over WinRM: only Get-ADSyncRunProfileResult fails
+#   4. 05:23 PM  test run without the run-history cmdlet: 9 passed, 0 failed
+# Masked: the tenant name, the sync app ID, the MSOL account suffix and GUIDs. In run 4, 176 of the sync engine's
+# Application log lines about MSAL token handling (event 904/905: token cache, authority and endpoint lookups) are left
+# out; every other line is as the script wrote it.
+
+
+=== -SyncServer live test on lark-sync01, 12-10-2026 05:04:18 PM EST ===
+
+--- 1. lark-sync01 before (read only) ---
+UNEXPECTED ERROR: There was no endpoint listening at net.pipe://localhost/ADSyncManagement that could accept the message. This is often caused by an incorrect address or SOAP action. See InnerException, if present, for more details.
+
+SUMMARY: 0 passed, 1 failed
+DONE sync-test
+
+
+=== lark-sync01 ADSync read-only diagnosis, 12-10-2026 05:06:23 PM EST ===
+
+--- 1. ADSync service and last boot ---
+  Microsoft Azure AD Sync: Running, start type Auto, process ID 3552, exit code 0, service-specific exit code 0
+  runs as: NT SERVICE\ADSync
+  lark-sync01 last boot 12-09-2026 10:46:03 AM; its clock now 12-10-2026 05:06:30 PM
+
+--- 2. Service Control Manager events about ADSync since 12-09-2026 ---
+  events: 8 (newest first)
+  12-09-2026 10:48:27 AM 7036 Information: The Microsoft Entra Connect Health Agent service entered the running state.
+  12-09-2026 10:46:28 AM 7036 Information: The Microsoft Azure AD Sync service entered the running state.
+  12-09-2026 10:44:04 AM 7036 Information: The Microsoft Entra Connect Health Agent service entered the stopped state.
+  12-09-2026 10:08:11 AM 7036 Information: The Microsoft Entra Connect Health Agent service entered the running state.
+  12-09-2026 10:06:17 AM 7036 Information: The Microsoft Azure AD Sync service entered the running state.
+  12-09-2026 10:05:46 AM 7036 Information: The Microsoft Entra Connect Health Agent service entered the running state.
+  12-09-2026 10:03:45 AM 7036 Information: The Microsoft Azure AD Sync service entered the running state.
+  12-09-2026 09:59:02 AM 7036 Information: The Microsoft Entra Connect Health Agent service entered the stopped state.
+
+--- 3. Sync engine errors and warnings in the Application log since 12-09-2026 (newest 15) ---
+  events: 15
+  12-10-2026 05:04:29 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 04:50:23 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 04:50:18 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 04:50:14 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 04:20:21 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 04:20:17 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 04:20:13 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 03:50:21 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 03:50:16 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 03:50:12 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 03:20:19 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 03:20:15 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 03:20:11 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 02:50:18 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+  12-10-2026 02:50:13 PM Directory Synchronization 905 Warning: MSAL: The current InteractionMode is Service and the Windows Broker (WAM) requires a foreground window; using the embedded webview.
+
+--- 4. Does the scheduler answer? ---
+  SyncCycleEnabled True, StagingModeEnabled False, next cycle 12/10/2026 22:20:15 UTC
+
+DONE sync-diag
+
+
+=== lark-sync01 ADSync cmdlets one by one (read only), 12-10-2026 05:12:57 PM EST ===
+remote session: Windows PowerShell 5.1.26100.34029, user LARKSPUR\jeff.admin, local admin True, in ADSyncAdmins True, ADSync module 1.0.0.0
+
+--- round 1, 05:13:06 PM ---
+  OK   Get-ADSyncScheduler: next cycle 12/10/2026 22:20:15 UTC
+  OK   Get-ADSyncConnectorRunStatus: 0 running
+  FAIL Get-ADSyncRunProfileResult -NumberRequested 3: EndpointNotFoundException: There was no endpoint listening at net.pipe://localhost/ADSyncManagement that could accept the message. This is often caused by an incorrect address or SOAP action. See InnerException, if present, for more details. | inner: AddressAccessDeniedException: The pipe name could not be obtained for net.pipe://localhost/ADSyncManagement.
+  OK   Get-ADSyncConnector: 2 connector(s)
+
+--- round 2, 05:13:17 PM ---
+  OK   Get-ADSyncScheduler: next cycle 12/10/2026 22:20:15 UTC
+  OK   Get-ADSyncConnectorRunStatus: 0 running
+  FAIL Get-ADSyncRunProfileResult -NumberRequested 3: EndpointNotFoundException: There was no endpoint listening at net.pipe://localhost/ADSyncManagement that could accept the message. This is often caused by an incorrect address or SOAP action. See InnerException, if present, for more details. | inner: AddressAccessDeniedException: The pipe name could not be obtained for net.pipe://localhost/ADSyncManagement.
+  OK   Get-ADSyncConnector: 2 connector(s)
+
+--- round 3, 05:13:27 PM ---
+  OK   Get-ADSyncScheduler: next cycle 12/10/2026 22:20:15 UTC
+  OK   Get-ADSyncConnectorRunStatus: 0 running
+  FAIL Get-ADSyncRunProfileResult -NumberRequested 3: EndpointNotFoundException: There was no endpoint listening at net.pipe://localhost/ADSyncManagement that could accept the message. This is often caused by an incorrect address or SOAP action. See InnerException, if present, for more details. | inner: AddressAccessDeniedException: The pipe name could not be obtained for net.pipe://localhost/ADSyncManagement.
+  OK   Get-ADSyncConnector: 2 connector(s)
+
+DONE sync-diag2
+
+
+=== -SyncServer live test on lark-sync01, 12-10-2026 05:23:08 PM EST ===
+
+--- 1. lark-sync01 before (read only) ---
+  scheduler enabled True, staging mode False, next scheduled cycle 12-10-2026 10:50:16 PM UTC
+  PASS 1.1: lark-sync01 reachable over WinRM, ADSync loads, no sync running - running: nothing
+  PASS 1.2: lark-sync01 is not in staging mode (a staging server does not export) - StagingModeEnabled False
+
+--- 2. Setup: temporary OU outside the synced OU ---
+  PASS 2.1: Test OU, 2 groups and a disabled manager created - 3 objects in OU=Toolkit-Test,DC=ad,DC=larkspur,DC=home,DC=arpa
+
+--- 3. New hire with -SyncServer lark-sync01 ---
+  PASS 3.1: Account created and SyncStarted is True - SyncStarted=True; log: [Info] Delta sync started on lark-sync01.ad.larkspur.home.arpa
+
+--- 4. The delta cycle on lark-sync01 ---
+  3 s: running <tenant>.onmicrosoft.com - AAD Busy
+  watched 12 s; engine idle again after running: True
+  PASS 4.1: The cycle was seen running on lark-sync01 and finished - 1 different run state(s) seen
+  12-10-2026 05:23:15 PM Directory Synchronization 904 Information: Scheduler::StartSyncCycle : Force starting sync cycle run with synchronization policy Delta.
+  12-10-2026 05:23:15 PM Directory Synchronization 904 Information: Scheduler::StartSyncCycle : Started sync cycle.
+  12-10-2026 05:23:16 PM Directory Synchronization 904 Information: Current scheduler settings:
+  12-10-2026 05:23:16 PM Directory Synchronization 904 Information: Scheduler::SchedulerThreadMain : Attempting SQL LocalDB Model Database Diagnostics
+  12-10-2026 05:23:16 PM Directory Synchronization 1001 Information: Scheduler::SchedulerThreadMain : SQL LocalDB Model Database Recovery Model:
+  12-10-2026 05:23:16 PM Directory Synchronization 1004 Information: Scheduler::SchedulerThreadMain : SQL Instance Memory: PagedMemorySize: 499855360; WorkingSet: 371056640;
+  12-10-2026 05:23:16 PM Directory Synchronization 904 Information: Scheduler::SchedulerThreadMain : Started a new sync cycle run.
+  12-10-2026 05:23:16 PM Directory Synchronization 904 Information: Start of Scheduler::UpdateSchedulerSettingsBeforeRun.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: SetADSyncGlobalSettingsCmdlet before ModifyMVData.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: SetADSyncGlobalSettingsCmdlet after ModifyMVData.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: End of Scheduler::UpdateSchedulerSettingsBeforeRun.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Override synchronization policy has been passed and scheduler will run with specified policy - Delta.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Scheduler::SchedulerThreadMain : will run a sync cycle.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Scheduler::SchedulerThreadMain : will run maintenance.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Starting: Getting the AD Connectors...
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Finished: Getting the AD Connectors. Duration: 0.16 sec.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Starting: Getting the ECMA Connectors...
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Finished: Getting the ECMA Connectors. Duration: 0.29 sec.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Starting: Getting the AAD Connector...
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Finished: Getting the AAD Connector. Duration: 0.145 sec.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Starting: Rollover Legacy Service Account....
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Getting next automatic application authentication configuration attempt: 12/31/9999 11:59:59 PM
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Finished: Rollover Legacy Service Account.. Duration: 0 sec.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Starting: Repair Application-Based Authentication parameters if needed...
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Finished: Repair Application-Based Authentication parameters if needed. Duration: 0.015 sec.
+  12-10-2026 05:23:17 PM Directory Synchronization 904 Information: Starting: Rollover ADSync application certificate if needed...
+  12-10-2026 05:23:18 PM Directory Synchronization 1010 Information: RolloverCertificateIfNeeded:: No rollover needed for current ADSync application certificate. TenantDomain=<tenant>.onmicrosoft.com, ApplicationId=<id>
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Finished: Rollover ADSync application certificate if needed. Duration: 0.281 sec.
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Starting: Executing the run profiles...
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Import/Sync/Export cycle started (Delta).
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Initializing
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Importing
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Before Execute RunProfile:Delta Import on Connector:ad.larkspur.home.arpa.
+  12-10-2026 05:23:18 PM ADSync 405 Information: Call sync ldap_bind for DomainName=AD.LARKSPUR.HOME.ARPA, UserName=MSOL_<id>.
+  12-10-2026 05:23:18 PM ADSync 6946 Information: Internal Connector run settings: 
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: After Execute RunProfile:Delta Import on Connector:ad.larkspur.home.arpa.
+  12-10-2026 05:23:18 PM Directory Synchronization 904 Information: Before Execute RunProfile:Delta Import on Connector:<tenant>.onmicrosoft.com - AAD.
+  12-10-2026 05:23:19 PM Directory Synchronization 124 Information: Using V2 API for Delta import. SessionId <guid>
+  12-10-2026 05:23:22 PM Directory Synchronization 213 Information: {
+  12-10-2026 05:23:22 PM Directory Synchronization 133 Information: Starting import.
+  12-10-2026 05:23:22 PM Directory Synchronization 132 Information: Refetch baseline timestamp: 01/01/0001 00:00:00. Type: DeltaSync. Session Id: <guid>.
+  12-10-2026 05:23:22 PM Directory Synchronization 105 Information: ImportV2: Iteration 1 [chunk 1 of 1, size 0], Imported Total: 0, More: False, TrackingId: <guid>, SessionId: <id>
+  12-10-2026 05:23:22 PM Directory Synchronization 134 Information: No more changes to import. 
+  12-10-2026 05:23:22 PM Directory Synchronization 117 Information: Import prefetch:: Start - 12/10/2026 22:23:22, End 12/10/2026 22:23:22, Idle 00:00:00
+  12-10-2026 05:23:22 PM Directory Synchronization 904 Information: After Execute RunProfile:Delta Import on Connector:<tenant>.onmicrosoft.com - AAD.
+  12-10-2026 05:23:22 PM Directory Synchronization 904 Information: Synchronizing from all Sources
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: Before Execute RunProfile:Delta Synchronization on Connector:ad.larkspur.home.arpa.
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: After Execute RunProfile:Delta Synchronization on Connector:ad.larkspur.home.arpa.
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: Synchronizing from Target
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: Before Execute RunProfile:Delta Synchronization on Connector:<tenant>.onmicrosoft.com - AAD.
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: After Execute RunProfile:Delta Synchronization on Connector:<tenant>.onmicrosoft.com - AAD.
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: Exporting to Target
+  12-10-2026 05:23:23 PM Directory Synchronization 904 Information: Before Execute RunProfile:Export on Connector:<tenant>.onmicrosoft.com - AAD.
+  12-10-2026 05:23:24 PM Directory Synchronization 124 Information: Using V2 API for export.
+  12-10-2026 05:23:27 PM Directory Synchronization 213 Information: {
+  12-10-2026 05:23:27 PM Directory Synchronization 131 Information: Maximum number of links per batch is set to 1000.
+  12-10-2026 05:23:27 PM Directory Synchronization 116 Information: Getting the current DirSyncConfiguration.
+  12-10-2026 05:23:27 PM Directory Synchronization 116 Information: Returned configuration: [CloudDirSyncConfiguration CustomerRequestedSyncInterval=, ApplicationVersion=, ClientVersion= AnchorAttribute= [PreventAccidentalDeleti
+  12-10-2026 05:23:29 PM Directory Synchronization 116 Information: Calling UpdateDirSyncConfiguration with: [CloudDirSyncConfiguration CustomerRequestedSyncInterval=, ApplicationVersion=, ClientVersion=2.6.92.0 AnchorAttribute=
+  12-10-2026 05:23:29 PM ADSync 6952 Information: NonExistentObjectReferenceFiltering enabled for Connector <tenant>.onmicrosoft.com - AAD
+  12-10-2026 05:23:30 PM Directory Synchronization 114 Information: Export cycle completed. Tracking id: <guid>
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: After Execute RunProfile:Export on Connector:<tenant>.onmicrosoft.com - AAD.
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: Exporting to all Sources
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: Before Execute RunProfile:Export on Connector:ad.larkspur.home.arpa.
+  12-10-2026 05:23:30 PM ADSync 405 Information: Call sync ldap_bind for DomainName=AD.LARKSPUR.HOME.ARPA, UserName=MSOL_<id>.
+  12-10-2026 05:23:30 PM ADSync 6952 Information: NonExistentObjectReferenceFiltering not enabled for Connector ad.larkspur.home.arpa
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: After Execute RunProfile:Export on Connector:ad.larkspur.home.arpa.
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: Finished
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: Import/Sync/Export cycle completed (Delta).
+  12-10-2026 05:23:30 PM Directory Synchronization 1005 Information: Scheduled sync cycle completed. ConnectTotalConnectors=16. SharePointProfileStoreConnectorCount=0.
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: Finished: Executing the run profiles. Duration: 12.814 sec.
+  12-10-2026 05:23:30 PM Directory Synchronization 904 Information: Starting: Device Certificate Sync Step...
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Scheduler DeviceCertificateSyncExecutor:UpdateDrsCertificates : Not performing operation as Device writeback has not been configured.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Finished: Device Certificate Sync Step. Duration: 0.132 sec.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Starting: Purging Run History...
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Finished: Purging Run History. Duration: 0.156 sec.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Scheduler::UpdateSchedulerSettingsAftereRun : Applicable sync cycle interval for current run is  00:30:00
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Scheduler::UpdateSchedulerSettingsAfterRun : Start time for the next sync cycle run is  Thu, 10 Dec 2026 22:53:16 GMT.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: SetADSyncGlobalSettingsCmdlet before ModifyMVData.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: SetADSyncGlobalSettingsCmdlet after ModifyMVData.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Scheduler::UpdateSchedulerSettingsAfterRun : Finished updating global setting.
+  12-10-2026 05:23:31 PM Directory Synchronization 904 Information: Scheduler::SchedulerThreadMain : Completed configured scheduler operations.
+  PASS 4.2: No sync engine errors in the Application log since the sync started - 258 event(s), 0 error(s)
+
+--- 5. Negative: a sync server that does not exist ---
+  PASS 5.1: Account still created, SyncStarted False, warning logged - ben.ortiz exists: True; SyncStarted=False; log: Delta sync on lark-nosync.ad.larkspur.home.arpa failed, the scheduled sync will pick the account up: Connecting to remote server lark-nosync.ad.larkspur.home.arpa failed with the following error message : The WinRM client cannot process the request because the server name cannot be resolved. For more information, see the about_Remote_Troubleshooting Help topic.
+
+--- 6. LDAP enforcement: blocked operations since the test started ---
+  PASS 6.1: No operation blocked by LDAP enforcement (events 3044-3046) - 0 event(s)
+
+--- 7. Teardown ---
+  PASS 7.1: Test OU and every test account deleted - OU present: False, test accounts left: 0
+
+SUMMARY: 9 passed, 0 failed
+DONE sync-test

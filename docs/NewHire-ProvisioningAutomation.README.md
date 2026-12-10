@@ -76,7 +76,16 @@ The committed file matches the temporary M9 test OU. For another domain, copy it
   - a duplicate and a missing group were stopped by the pre-flight;
   - a failing group add rolled the account back.
 - First live run found incident [m9-01](incidents/m9-01-must-change-password-not-set.md).
-- Not tested live yet: `-SyncServer`; covered by mocked tests only. lark-sync01 runs Entra Connect Sync, so it can be.
+- Live, 12-10-2026, `-SyncServer` against lark-sync01 (Entra Connect Sync), with the domain's LDAP protections enforced
+  ([m9-04](evidence/m9-04-syncserver-live.txt), `tests/live/Test-SyncServer.ps1`): 9 of 9 checks passed.
+  - the script started a delta cycle over WinRM and returned `SyncStarted` True; the cycle ran import, sync and
+    export on both connectors in 12.8 s with no errors in the sync engine's log;
+  - with a sync server that does not exist, the account was still created, `SyncStarted` was False and the warning
+    was logged.
+- What the first try of that test found: `Get-ADSyncRunProfileResult` (run history) fails over WinRM with "The pipe
+  name could not be obtained for net.pipe://localhost/ADSyncManagement", while the scheduler, run status and connector
+  cmdlets work from the same session. The script doesn't use run history, so it wasn't affected; the test watches the
+  run status and the event log instead.
 
 ## Requirements
 PowerShell 7.2 or later; ActiveDirectory module (RSAT); rights to create users in the OU and change the groups'

@@ -4,12 +4,12 @@
 
 PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding new hires in Active Directory, finding inactive accounts, checking Windows Update compliance and pulling a quick health snapshot from a server. They started as generalized versions of scripts I used at work. Eight of them are now rebuilt and tested with mocked Pester tests on every pull request. The four that touch Active Directory or servers are also tested live against my home domain (`ad.larkspur.home.arpa`) and its two Windows Server 2025 servers. The three Microsoft 365 scripts are tested with mocks only, because my tenant has no Microsoft 365 licenses.
 
-> **Status:** 8 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 110 mocked tests run in GitHub Actions; 30 live checks passed against the home domain and servers. The Microsoft 365, Intune and SharePoint scripts are mocked only. The VMware and Power Query scripts are originals I keep for reference and haven't tested. See [Scripts](#scripts).
+> **Status:** 8 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 110 mocked tests run in GitHub Actions; 39 live checks passed against the home domain and servers. The Microsoft 365, Intune and SharePoint scripts are mocked only. The VMware and Power Query scripts are originals I keep for reference and haven't tested. See [Scripts](#scripts).
 
 ## Scripts
 | Script | What it does | State |
 |---|---|---|
-| `NewHire-ProvisioningAutomation.ps1` | Creates a new hire's AD account from a role file | Rebuilt, 19 mocked + 6 live tests |
+| `NewHire-ProvisioningAutomation.ps1` | Creates a new hire's AD account from a role file | Rebuilt, 19 mocked + 6 live tests, and a 9-check live test of `-SyncServer` |
 | `AD-InactiveAccountReport.ps1` | Finds enabled accounts nobody has signed in to | Rebuilt, 6 mocked + 4 live tests |
 | `Get-EndpointDiagnosticSnapshot.ps1` | Collects uptime, disks, memory, stopped services and recent errors from servers | Rebuilt, 7 mocked + 3 live tests |
 | `WindowsUpdate-ComplianceReport.ps1` | Says whether each server is patched, and why not | Rebuilt, 24 mocked + 13 live tests |
@@ -31,13 +31,15 @@ flowchart LR
     PC -- "AD cmdlets, AD Web Services 9389<br/>NewHire, InactiveAccountReport" --> DC
     PC -- "WinRM 5985<br/>EndpointDiagnosticSnapshot, WindowsUpdate-ComplianceReport" --> HV
     PC -- "WinRM 5985<br/>WindowsUpdate-ComplianceReport" --> DC
+    SY["lark-sync01<br/>Entra Connect Sync"]
+    PC -- "WinRM 5985<br/>NewHire -SyncServer" --> SY
     PC -. "pull request" .-> GH
 ```
 
 I run everything from my own PC, which is not joined to the domain, so every script takes `-Server` or `-ComputerName` and `-Credential`. That turned out to be a good test on its own: a script that only works on a domain-joined admin box hides a lot of assumptions.
 
 ## New hires and inactive accounts
-The old new-hire script copied the manager's groups, which is how people end up with access they shouldn't have. Now groups come from `config/newhire-roles.psd1`, which only changes through a pull request. The account is created disabled with a 24-character random password nobody sees, every check runs before anything is created (manager, groups, OU, duplicate names), and if a step fails halfway it rolls back what it made. `-WhatIf` runs the checks and creates nothing.
+The old new-hire script copied the manager's groups, which is how people end up with access they shouldn't have. Now groups come from `config/newhire-roles.psd1`, which only changes through a pull request. The account is created disabled with a 24-character random password nobody sees, every check runs before anything is created (manager, groups, OU, duplicate names), and if a step fails halfway it rolls back what it made. `-WhatIf` runs the checks and creates nothing. With `-SyncServer` it starts an Entra Connect delta sync on lark-sync01 so the new account reaches Entra ID without waiting for the 30-minute schedule; tested live on 12-10, after the domain's LDAP protections were enforced ([m9-04](docs/evidence/m9-04-syncserver-live.txt)).
 
 The live tests found a real problem the mocks couldn't: a **disabled** account created by `New-ADUser -ChangePasswordAtLogon $true` did not get "must change password at next logon", while an enabled one did. The script now sets the flag after creating the account, reads it back and rolls back if it isn't set. I still don't know why the cmdlet behaves that way, and the write-up says so. Details: [m9-01](docs/incidents/m9-01-must-change-password-not-set.md).
 
@@ -95,7 +97,7 @@ Mocks prove the logic; they don't prove what Windows does. Both incidents above 
 
 ## Limitations
 - One domain controller and two servers, no WSUS, no Windows 11 clients. Replication between domain controllers isn't tested.
-- No live test yet of a genuinely inactive account (the domain is too new) or of the new-hire script's `-SyncServer` option. Both are mocked only. `-SyncServer` can be tested now: lark-sync01 runs Entra Connect Sync.
+- No live test yet of a genuinely inactive account (the domain is too new); mocked only.
 - Why `New-ADUser` skips the password flag on disabled accounts, and what set lark-hv01's reboot flag on 12-01, are both still unexplained.
 - The Microsoft 365, Intune and SharePoint scripts have never run against a real tenant. The SharePoint audit doesn't list permissions granted straight to a person or sharing on single files.
 - The VMware and Power Query scripts are untested originals with known problems.

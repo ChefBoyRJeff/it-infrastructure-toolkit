@@ -22,6 +22,7 @@ $failed = [Collections.Generic.List[string]]::new()
 
 $hardened = @(
     'AD-InactiveAccountReport.ps1'
+    'AssetForecast-Export.ps1'
     'Get-EndpointDiagnosticSnapshot.ps1'
     'NewHire-ProvisioningAutomation.ps1'
     'WindowsUpdate-ComplianceReport.ps1'

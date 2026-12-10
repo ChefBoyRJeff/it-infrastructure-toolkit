@@ -2,9 +2,9 @@
 
 [![checks](https://github.com/ChefBoyRJeff/it-infrastructure-toolkit/actions/workflows/checks.yml/badge.svg)](https://github.com/ChefBoyRJeff/it-infrastructure-toolkit/actions/workflows/checks.yml)
 
-PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding new hires in Active Directory, finding inactive accounts, checking Windows Update compliance and pulling a quick health snapshot from a server. They started as generalized versions of scripts I used at work. Four of them are now rebuilt, tested with mocked Pester tests on every pull request, and tested live against my home Active Directory domain (`ad.larkspur.home.arpa`) and its two Windows Server 2025 servers.
+PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding new hires in Active Directory, finding inactive accounts, checking Windows Update compliance and pulling a quick health snapshot from a server. They started as generalized versions of scripts I used at work. Five of them are now rebuilt and tested with mocked Pester tests on every pull request. The four that touch Active Directory or servers are also tested live against my home domain (`ad.larkspur.home.arpa`) and its two Windows Server 2025 servers.
 
-> **Status:** 4 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 64 mocked tests pass in GitHub Actions; 30 live checks passed against the home domain and servers. The other 6 scripts are the originals and are not tested. See [Scripts](#scripts).
+> **Status:** 5 of 10 scripts rebuilt and tested (December 2026), including one full patch cycle on two servers. 78 mocked tests pass in GitHub Actions; 30 live checks passed against the home domain and servers. The other 5 scripts are the originals and are not tested. See [Scripts](#scripts).
 
 ## Scripts
 | Script | What it does | State |
@@ -13,7 +13,8 @@ PowerShell scripts for the everyday admin work I do in enterprise IT: onboarding
 | `AD-InactiveAccountReport.ps1` | Finds enabled accounts nobody has signed in to | Rebuilt, 6 mocked + 4 live tests |
 | `Get-EndpointDiagnosticSnapshot.ps1` | Collects uptime, disks, memory, stopped services and recent errors from servers | Rebuilt, 7 mocked + 3 live tests |
 | `WindowsUpdate-ComplianceReport.ps1` | Says whether each server is patched, and why not | Rebuilt, 24 mocked + 13 live tests |
-| `M365-LicenseUsageReport.ps1`, `Intune-DeviceComplianceReport.ps1`, `SharePoint-BulkPermissionAudit.ps1`, `VMware-VMHealthCheck.ps1`, `AssetForecast-Export.ps1`, `AssetLifecycle_PowerQuery.pq` | Licensing, device compliance, SharePoint permissions, VMware snapshots and hardware refresh planning | Original, not tested; each page lists the problems I found reading the code |
+| `AssetForecast-Export.ps1` | Counts assets due for refresh per year, including the overdue backlog | Rebuilt, 14 mocked tests, compared with the original on Windows |
+| `M365-LicenseUsageReport.ps1`, `Intune-DeviceComplianceReport.ps1`, `SharePoint-BulkPermissionAudit.ps1`, `VMware-VMHealthCheck.ps1`, `AssetLifecycle_PowerQuery.pq` | Licensing, device compliance, SharePoint permissions, VMware snapshots and asset lifecycle in Excel | Original, not tested; each page lists the problems I found reading the code |
 
 Each script has a page in [`docs/`](docs/) with its parameters, what it needs and, for the originals, what I know is wrong with them. The rebuilt ones need PowerShell 7.2 or later, and the AD ones need RSAT. `Get-Help .\<script>.ps1 -Full` shows the same help.
 
@@ -56,8 +57,11 @@ It caught real things over one patch cycle:
 
 Details: [docs/WindowsUpdate-ComplianceReport.README.md](docs/WindowsUpdate-ComplianceReport.README.md).
 
+## Asset refresh forecast
+The original forecast counted an asset only in the year it turned five, so anything already past five years, the backlog most worth budgeting for, never showed up. It also wrote a forecast whatever happened: a missing file or column gave all zeros, which reads as "nothing due", and a blank purchase date quietly reused the previous row's date. The rebuild puts the backlog in an `Overdue` row, leaves out retired and disposed assets, reads costs like `$1,200.00`, and stops with an error naming the line when a row can't be read. I ran the original and the rebuild side by side on the same synthetic inventory and on four broken inputs on my PC ([m11-01](docs/evidence/m11-01-asset-forecast.txt)). Details: [docs/AssetForecast-Export.README.md](docs/AssetForecast-Export.README.md).
+
 ## Testing
-Every pull request runs `scripts/Invoke-ToolkitChecks.ps1` in GitHub Actions: PSScriptAnalyzer and 64 Pester tests with every AD, WinRM and Windows Update call mocked, so it needs no domain. The same script runs on my PC. The live tests in `tests/live/` run by hand against the home domain: the AD tests create a temporary OU and delete it afterwards, and the Windows Update tests only read. Results and what isn't covered: [docs/testing.md](docs/testing.md).
+Every pull request runs `scripts/Invoke-ToolkitChecks.ps1` in GitHub Actions: PSScriptAnalyzer and 78 Pester tests with every AD, WinRM and Windows Update call mocked, so it needs no domain. The same script runs on my PC. The live tests in `tests/live/` run by hand against the home domain: the AD tests create a temporary OU and delete it afterwards, and the Windows Update tests only read. Results and what isn't covered: [docs/testing.md](docs/testing.md).
 
 Mocks prove the logic; they don't prove what Windows does. Both incidents above passed every mocked test.
 

@@ -1,0 +1,86 @@
+=== M11 AssetForecast-Export rebuild, 12-10-2026 12:07:12 PM EST ===
+PowerShell 7.6.11 on Microsoft Windows NT 10.0.26300.0; repo 4dbec61 on main with the rebuild in the working tree
+
+--- 1. Repository checks (scripts\Invoke-ToolkitChecks.ps1) ---
+  PSScriptAnalyzer 1.25.0
+  no errors or warnings in 7 file(s)
+  Pester 5.7.1
+  Running tests from 'C:\Development\it-infrastructure-toolkit\tests\AssetForecast-Export.Tests.ps1'
+  Describing AssetForecast-Export
+  Tests Passed: 78, Failed: 0, Skipped: 0, Inconclusive: 0, NotRun: 0
+  ALL CHECKS PASSED
+  exit code 0
+
+--- 2. The same synthetic inventory through both scripts (as of today, 12-10-2026) ---
+  11 assets: 2 bought in 2019-2020 and still active, 7 bought 2021-2025, 1 retired, 1 disposed (synthetic data)
+  original: exit 0, no errors; report written: True
+    "Year","AssetsDueForRefresh","EstimatedCost"
+    "2026","3","3100"
+    "2027","1","1250"
+    "2028","2","9450"
+    "2029","1","1300"
+  rebuilt : exit 0, no errors; report written: True
+    "Period","Year","AssetsDue","PurchaseCost"
+    "Overdue",,"2","2250"
+    "2026","2026","2","2100"
+    "2027","2027","1","1250"
+    "2028","2028","2","9450"
+    "2029","2029","1","1300"
+
+--- 3. Broken inputs ---
+Input with a missing input file
+  original: exit 0, 9 error(s), 3 different; report written: True
+    error: Could not find file '<temp>\does-not-exist.csv'.
+    error: Cannot convert null to type "System.DateTime".
+    error: You cannot call a method on a null-valued expression.
+    "Year","AssetsDueForRefresh","EstimatedCost"
+    "2026","0",
+    "2027","0",
+    "2028","0",
+    "2029","0",
+  rebuilt : exit 1, 1 error(s), 1 different; report written: False
+    error: Input file not found: <temp>\does-not-exist.csv
+Input with no PurchaseDate column
+  original: exit 0, 8 error(s), 2 different; report written: True
+    error: Cannot convert null to type "System.DateTime".
+    error: You cannot call a method on a null-valued expression.
+    "Year","AssetsDueForRefresh","EstimatedCost"
+    "2026","0",
+    "2027","0",
+    "2028","0",
+    "2029","0",
+  rebuilt : exit 1, 2 error(s), 2 different; report written: False
+    error: Missing column(s) in <temp>\nocol.csv: PurchaseDate. Found:
+    error: AssetTag, PurchaseDt, Cost
+Input with a blank purchase date
+  original: exit 0, 4 error(s), 1 different; report written: True
+    error: Cannot convert value "" to type "System.DateTime". Error: "String '' was not recognized as a valid DateTime."
+    "Year","AssetsDueForRefresh","EstimatedCost"
+    "2026","2","2100"
+    "2027","0",
+    "2028","0",
+    "2029","0",
+  rebuilt : exit 1, 2 error(s), 2 different; report written: False
+    error: 1 of 2 row(s) can't be read (first: line 3 (LT-2): can't read PurchaseDate ''); no report written. Fix them, or
+    error: use -SkipInvalidRows.
+Input with a cost written as "$1,200.00"
+  original: exit 0, 1 error(s), 1 different; report written: True
+    error: Input object "$1,200.00" is not numeric.
+    "Year","AssetsDueForRefresh","EstimatedCost"
+    "2026","1",
+    "2027","0",
+    "2028","0",
+    "2029","0",
+  rebuilt : exit 0, no errors; report written: True
+    "Period","Year","AssetsDue","PurchaseCost"
+    "Overdue",,"0","0"
+    "2026","2026","1","1200.00"
+    "2027","2027","0","0"
+    "2028","2028","0","0"
+    "2029","2029","0","0"
+
+DONE tk-m11
+
+CORRECTION (12-10-2026, 12:15 PM EST): on Windows the error view wraps a long message onto a second line, and
+tk-m11 counted each line as a separate error. For "no PurchaseDate column" and "a blank purchase date", the
+rebuilt script raised 1 error each (exit 1, no report), printed above split across two "error:" lines.

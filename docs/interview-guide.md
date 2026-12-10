@@ -8,7 +8,7 @@ I took four PowerShell scripts I'd used for everyday admin work and rebuilt them
 ## 3-5 minute walkthrough
 Problem (40 s). The scripts looked finished but had never been tested, and they had real defects. The onboarding script copied every group the manager belonged to, including any admin access, and used a guessable password pattern. The health script called `Get-Service -ComputerName`, which doesn't exist in PowerShell 7. The inactive-account report could turn a failed query into an empty, "all clear" report. And the patch report only looked at the newest hotfix date and called every error "Unreachable".
 
-What I built (60 s). Groups for a new hire now come from a role file that only changes through a pull request, and the account is created disabled with a random password nobody sees. Every check runs before anything is created, and a failure halfway rolls back. The reports stop with an error instead of writing an empty file. The patch report collects facts over WinRM and applies five rules on my PC, so every finding has a reason. There are 64 mocked Pester tests and PSScriptAnalyzer behind a required GitHub check.
+What I built (60 s). Groups for a new hire now come from a role file that only changes through a pull request, and the account is created disabled with a random password nobody sees. Every check runs before anything is created, and a failure halfway rolls back. The reports stop with an error instead of writing an empty file. The patch report collects facts over WinRM and applies five rules on my PC, so every finding has a reason. There are 78 mocked Pester tests and PSScriptAnalyzer behind a required GitHub check, including the asset forecast I rebuilt later.
 
 What the live tests found (60 s). The first live AD run failed one of 17 checks: a disabled account created with `-ChangePasswordAtLogon $true` didn't get the flag. I wrote down a hypothesis before testing it, and a small diagnostic proved me partly wrong. Now the script sets the flag in a separate step, reads it back and rolls back if it isn't set. The rerun passed 17 of 17. For the patch report, I probed every data source before writing code, and the usual reboot check came back access denied over WinRM. Microsoft's list of what remote callers may use explained why, so the report reads the registry instead.
 
@@ -33,6 +33,7 @@ Results (30 s). Over one patch cycle, the report flagged my Hyper-V host for a p
 | A report that's always red | The only pending update on both servers was a Defender definition, released several times a day | Excluded definition updates by Windows Update's own category, not by title | The report flags real patches; definitions are listed but not counted ([m10-00](evidence/m10-00-probes.txt)) |
 | Detect, fix, verify | The report flagged lark-hv01 for a pending reboot | Rebooted, reran | Compliant, with pending file renames 62 to 0 ([m10-02](evidence/m10-02-after-reboot.txt)) |
 | Patch Tuesday | The morning after, both servers NonCompliant with KB5134635 and KB5137282 pending | Installed them and rebooted | Both Compliant on build 26100.34029 ([m10-03](evidence/m10-03-patch-tuesday.txt), [m10-04](evidence/m10-04-after-updates.txt)) |
+| A forecast that hid the backlog | The original asset forecast never counted assets already past five years, and a blank date reused the previous row's date | Rebuilt it with an `Overdue` row and errors that name the line, then ran both versions side by side on the same inputs | The rebuild found 2 overdue assets the original missed, and stopped on 3 of 4 broken inputs where the original wrote a report anyway ([m11-01](evidence/m11-01-asset-forecast.txt)) |
 
 ## Questions I expect
 **Q: Why not copy the manager's groups? That's how a lot of places do it.**
@@ -66,7 +67,7 @@ I designed and ran it, and made the decisions: the role file, disabled by defaul
 4. A server shows `Unreachable`. Give three different causes.
 5. Why does the patch report collect facts remotely but apply the rules locally?
 6. What would you change before running the new-hire script in production?
-7. Six of the ten scripts are still the originals. What's wrong with them, and how do you know?
+7. Five of the ten scripts are still the originals. What's wrong with them, and how do you know?
 
 ### Model answers
 Check your own answers against these. Don't memorize them; an answer recited word for word sounds rehearsed.
@@ -83,13 +84,13 @@ Check your own answers against these. Don't memorize them; an answer recited wor
 
 **6. New-hire in production.** Run it as a dedicated account with delegated rights on the user OU and the role groups, not a domain admin. Trigger it from the HR system instead of by hand. Add a Temporary Access Pass in Entra ID for the first sign-in. Test it in a domain with two domain controllers, and send the JSON logs to a central log system.
 
-**7. The originals.** Each one's page lists the problems I found by reading the code against Microsoft's documentation. A few examples: the M365 license report asks Graph for the wrong permissions to read sign-in activity, the SharePoint audit never connects to SharePoint, and the Power Query script subtracts a date from a datetime, which M doesn't allow. I say "found by reading", because I haven't run them. The asset forecast and the M365 report are the next two I plan to rebuild.
+**7. The originals.** Each one's page lists the problems I found by reading the code against Microsoft's documentation. A few examples: the M365 license report asks Graph for the wrong permissions to read sign-in activity, the SharePoint audit never connects to SharePoint, and the Power Query script subtracts a date from a datetime, which M doesn't allow. I say "found by reading", because I haven't run them. The asset forecast was on that list too; when I rebuilt it, running the original side by side showed one more problem reading hadn't: a blank purchase date silently reused the previous row's date.
 
 ## Honest limits
 - One domain controller and two servers, no WSUS and no Windows 11 clients.
 - No live test of a genuinely inactive account (the domain is too new) or of the new-hire script's `-SyncServer` option.
 - Why `New-ADUser` skips the password flag on disabled accounts, and what set lark-hv01's reboot flag on 12-01, are still unexplained.
-- Six scripts are untested originals with known problems.
+- Five scripts are untested originals with known problems.
 
 ## Skills this maps to
 The toolkit is mostly on-premises Windows administration, so it sits next to AZ-104 rather than inside it.

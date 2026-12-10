@@ -1,30 +1,53 @@
 # AssetForecast-Export.ps1
 
-Takes the processed asset CSV from the [Power Query workbook](AssetLifecycle_PowerQuery.README.md) and counts how many assets turn five years old in each of the next few years, with their total purchase cost. It's meant for refresh budget conversations when there's no asset management platform.
-
-Status: the original version. It hasn't been rebuilt or tested, and it's one of the next two scripts I plan to rebuild.
+Counts how many assets are due for refresh in each of the next few years, and what they originally cost, from an asset inventory CSV. It's meant for refresh budget conversations when there's no asset management platform. It reads the raw inventory, or the table from the [Power Query workbook](AssetLifecycle_PowerQuery.README.md). Rebuilt in December 2026 and compared with the original on my Windows PC.
 
 ## Usage
 ```powershell
-.\AssetForecast-Export.ps1 -InputPath .\AssetInventory_Processed.csv -ForecastYears 3
+.\AssetForecast-Export.ps1 -InputPath .\AssetInventory.csv
+.\AssetForecast-Export.ps1 -InputPath .\AssetInventory.csv -ForecastYears 5 -RefreshYears 4 -OutputPath .\output\forecast.csv
 ```
-The forecast goes to a CSV and is printed as a table.
+Rows go to the pipeline and to the CSV. Progress goes to the information stream (`-InformationAction Ignore` hides it). A JSON-lines log goes to `<temp>\it-toolkit-logs\` unless `-LogPath` is given.
+
+## How it counts
+Every asset is due `-RefreshYears` after its purchase date (5 by default) and lands in one period:
+
+| Period | Rule |
+|---|---|
+| `Overdue` | Its refresh date was in an earlier year. This is the backlog still waiting to be replaced |
+| This year and the next `-ForecastYears` years | Its refresh date falls in that calendar year |
+| (not reported) | Due after the forecast; only counted in the log |
+
+There's one row per period, even when nothing is due, so a year with nothing due shows 0 instead of disappearing. `PurchaseCost` is the sum of what the assets originally cost, not what replacing them will cost. Assets whose `Status` is `Retired` or `Disposed` are left out by default.
 
 ## Parameters
 | Parameter | Default | Notes |
 |---|---|---|
-| `-InputPath` | required | The processed asset CSV. It needs `PurchaseDate` and `Cost` columns |
-| `-ForecastYears` | 3 | The report covers this year plus this many years, so 3 gives 4 rows |
-| `-OutputPath` | `.\AssetRefreshForecast_<yyyyMMdd>.csv` | |
+| `-InputPath` | required | Needs `PurchaseDate` and `Cost` columns; `AssetTag` and `Status` are used when present |
+| `-ForecastYears` | 3 | 1 to 10. This year plus this many years |
+| `-RefreshYears` | 5 | 1 to 15. Years from purchase to refresh |
+| `-ExcludeStatus` | `Retired`, `Disposed` | Not case-sensitive. `@()` includes every asset |
+| `-AsOf` | today | Reproduces an earlier report |
+| `-SkipInvalidRows` | off | Writes the report even if some rows can't be read; they're logged as warnings |
+| `-OutputPath` | `.\AssetRefreshForecast_<yyyyMMdd>.csv` | Folder must exist |
+| `-LogPath` | `<temp>\it-toolkit-logs\AssetForecast-Export_<yyyyMMdd>.log` | JSON lines |
 
-## How it counts
-Every asset is due for refresh five years after its purchase date; that's fixed in the code. An asset counts in the calendar year its fifth anniversary falls in. The cost column is the sum of the original purchase cost, not what the replacement would cost.
+Dates can be `yyyy-MM-dd` or `M/d/yyyy` (with or without a time), and costs can include `$` and thousands separators.
 
-## Problems I found reading the code
-These come from reading the code, not from a test run:
-- An asset that passed five years before this year is never counted. The oldest backlog, the part most worth budgeting for, doesn't show up at all.
-- Errors don't stop it. A missing input file, a missing `PurchaseDate` column or a blank date prints errors, and then it still writes a forecast, with zeros for whatever it couldn't read. A forecast of all zeros looks like "nothing due".
-- `Cost` has to be a plain number. With a value like `$1,200.00`, the cost column comes out empty for that year.
+## What changed from the original
+| Original | Now | Why |
+|---|---|---|
+| Assets already past five years were never counted | They're in an `Overdue` row | The backlog is the part most worth budgeting for |
+| A missing file or column wrote a forecast of all zeros | It stops with an error and writes nothing | All zeros reads as "nothing due" |
+| A blank date reused the previous row's date | It stops, naming the line and asset tag | The asset was counted in the wrong year with no warning |
+| `$1,200.00` left the cost empty | Read as 1200.00 | That's how Excel usually saves money |
+| Retired and disposed assets were counted | Left out by default | They won't be replaced |
+| Refresh age fixed at 5 years | `-RefreshYears` | Servers and laptops usually have different cycles |
+
+## Tested
+- 14 mocked Pester tests (`tests/AssetForecast-Export.Tests.ps1`), with synthetic inventories in a temporary folder. The original script fails all 14.
+- On my Windows PC on 12-10-2026 ([m11-01](evidence/m11-01-asset-forecast.txt)): the full checks (78 tests passed, PSScriptAnalyzer clean), then the original and the rebuilt script on the same synthetic 11-asset inventory. The original reported 7 assets, including the retired one, and missed the 2 overdue ones; the rebuilt one reported the 2 overdue assets and left out the retired and disposed ones. Then both on four broken inputs: the original wrote a report every time, including all zeros for a missing file and, for a blank date, a 2026 count of 2 when only one row had a date; the rebuilt one stopped on the first three and read the `$1,200.00` cost correctly.
+- Not tested: a real inventory. Everything so far is synthetic data.
 
 ## Requirements
-PowerShell 5.1 or later. No modules.
+PowerShell 7.2 or later. No modules.

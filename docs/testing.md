@@ -1,6 +1,6 @@
 # Testing
 
-The four hardened scripts are tested two ways. Mocked tests prove the script's logic on any machine, and run on
+The five rebuilt scripts are tested with mocked tests, and the four that touch Active Directory or servers are also tested live. Mocked tests prove the script's logic on any machine, and run on
 every pull request. Live tests prove what Active Directory and Windows actually do, and run by hand against the
 Larkspur home domain and servers. Neither replaces the other: incident
 [m9-01](incidents/m9-01-must-change-password-not-set.md) passed every mocked test and was caught by the live test. In
@@ -30,10 +30,11 @@ push to `main`. It is a required check for `main`.
 | `Get-EndpointDiagnosticSnapshot.ps1` | 7 |
 | `NewHire-ProvisioningAutomation.ps1` | 19 |
 | `WindowsUpdate-ComplianceReport.ps1` | 24 |
-| Total | 64 |
+| `AssetForecast-Export.ps1` | 14 |
+| Total | 78 |
 
-Results: 40 passed on 12-06-2026 (M9), and 64 passed on 12-08-2026 (M10), each on Linux (development) and on the
-Windows admin PC (check 0.1 of each live run).
+Results: 40 passed on 12-06-2026 (M9), 64 passed on 12-08-2026 (M10), and 78 passed on 12-10-2026 (M11), each on
+Linux (development) and on the Windows admin PC (check 0.1 of each live run; section 1 of m11-01).
 
 ## 2. Live tests (by hand)
 
@@ -91,6 +92,7 @@ of the repository; their output is kept as evidence of what the design was based
 | M10 after the `lark-hv01` reboot | 12-08-2026 10:11 AM | `lark-hv01` NonCompliant -> Compliant (reboot flag cleared) | [m10-02](evidence/m10-02-after-reboot.txt) |
 | M10 after Patch Tuesday, before installing | 12-09-2026 09:22 AM | both NonCompliant: December security updates pending | [m10-03](evidence/m10-03-patch-tuesday.txt) |
 | M10 after installing the December updates | 12-09-2026 10:48 AM | both Compliant, build 26100.34029 | [m10-04](evidence/m10-04-after-updates.txt) |
+| M11 asset forecast, original vs rebuilt | 12-10-2026 12:07 PM | checks 78 passed; the rebuild finds the 2 overdue assets and stops on 3 of 4 broken inputs, where the original wrote a report every time | [m11-01](evidence/m11-01-asset-forecast.txt) |
 
 Runs m10-02 to m10-04 used a scratch wrapper (not in the repository) that reads each server's last boot and newest OS
 update directly, then runs the merged report with cached results and with `-OnlineScan`.
